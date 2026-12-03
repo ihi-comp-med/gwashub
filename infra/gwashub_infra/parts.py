@@ -160,11 +160,14 @@ def batch_jobs(scope: Construct, cfg, *, vpc: ec2.IVpc, subnets: ec2.SubnetSelec
             update_to_latest_image_version=True)
 
     # Graviton for the ARM64 images (the default), x86-64 for images whose image.yaml says linux/amd64
-    # (tools with no ARM64 builds, e.g. gwas2vcf and LDSC).
+    # (tools with no ARM64 builds, e.g. gwas2vcf and LDSC). x86 Spot in London gets reclaimed within minutes when
+    # one family is busy (r7i, November 2026), so x86 jobs may use any recent Intel or AMD family: more Spot pools
+    # for Batch to pick the least likely to be reclaimed.
+    x86_families = ["m7i", "r7i", "m6i", "r6i", "m7a", "m6a", "r6a"]  # no r7a in London
     compute = compute_env("Compute", ["m7g", "r7g"])
     job_queue = batch.JobQueue(scope, "JobQueue", job_queue_name=f"gwashub-{n}",
                                compute_environments=[batch.OrderedComputeEnvironment(compute_environment=compute, order=1)])
-    compute_x86 = compute_env("ComputeX86", ["m7i", "r7i"])
+    compute_x86 = compute_env("ComputeX86", x86_families)
     job_queue_x86 = batch.JobQueue(scope, "JobQueueX86", job_queue_name=f"gwashub-{n}-x86",
                                    compute_environments=[batch.OrderedComputeEnvironment(compute_environment=compute_x86, order=1)])
     queues = [job_queue, job_queue_x86]
@@ -175,7 +178,7 @@ def batch_jobs(scope: Construct, cfg, *, vpc: ec2.IVpc, subnets: ec2.SubnetSelec
         meta_queue = batch.JobQueue(scope, "MetaJobQueue", job_queue_name=f"gwashub-{n}-ondemand", compute_environments=[
             batch.OrderedComputeEnvironment(compute_environment=compute_env("ComputeOnDemand", ["m7g", "r7g"], spot=False), order=1)])
         meta_queue_x86 = batch.JobQueue(scope, "MetaJobQueueX86", job_queue_name=f"gwashub-{n}-ondemand-x86", compute_environments=[
-            batch.OrderedComputeEnvironment(compute_environment=compute_env("ComputeOnDemandX86", ["m7i", "r7i"], spot=False), order=1)])
+            batch.OrderedComputeEnvironment(compute_environment=compute_env("ComputeOnDemandX86", x86_families, spot=False), order=1)])
         queues += [meta_queue, meta_queue_x86]
     pipeline_images = {ref: v if isinstance(v, dict) else {"digest": v} for ref, v in pipeline_images.items()}
     x86 = {ref for ref, v in pipeline_images.items() if v.get("platform") == "linux/amd64"}
