@@ -144,6 +144,33 @@ def test_crashing_step_is_reported(synth_small, tmp_path):
     assert [s["state"] for s in res["steps"]] == ["error", "skipped", "pass"]
 
 
+@needs_image("gwashub/base", "gwashub/base-r")
+def test_a_step_past_its_time_limit_is_stopped(synth_small, tmp_path):
+    """A step running longer than its step.yaml timeout_minutes is stopped and the run fails, naming the limit."""
+    extra = _owner_steps(tmp_path / "qc_steps", "testco", {"slow": ("slow.py", "import time; time.sleep(120)", "timeout_minutes: 1\n")})
+    assert extra["testco/slow"].timeout_minutes == 1
+    extra["testco/slow"].timeout_minutes = 0.05  # 3 seconds, so the test is quick
+    entries = entries_from_dicts([{"step": "testco/slow"}, {"step": "gwashub/qc_report"}])
+    res = run(synth_small, synth_small["manifest"][0], tmp_path / "run", entries=entries, catalog={**load_steps(), **extra})
+    assert res["status"] == "failed" and "crashed (ran past its 0.05-minute time limit)" in res["stop_reason"]
+    assert res["steps"][0]["exit_code"] == "timeout" and res["steps"][0]["duration"] < 60
+
+
+def test_step_time_limits():
+    """Steps get an hour unless step.yaml says otherwise; harmonise and liftover gets six, and every job of the
+    default pipeline fits inside the Batch job's 12-hour limit."""
+    from pipeline.runner.catalog import DEFAULT_TIMEOUT_MINUTES, MAX_TIMEOUT_MINUTES, _timeout
+    steps = load_steps()
+    assert steps["gwashub/harmonise_liftover"].timeout_minutes == 360 and steps["gwashub/parse"].timeout_minutes == DEFAULT_TIMEOUT_MINUTES
+    assert _timeout(None, "a/step.yaml") == 60 and _timeout(MAX_TIMEOUT_MINUTES, "a/step.yaml") == MAX_TIMEOUT_MINUTES
+    for bad in (0, -5, 1.5, "2h", True, MAX_TIMEOUT_MINUTES + 1):
+        with pytest.raises(ValueError, match="timeout_minutes"):
+            _timeout(bad, "a/step.yaml")
+    resolved = resolve(DEFAULT, steps, images=load_images())
+    for g in plan_groups(resolved):
+        assert sum(resolved[i].step.timeout_minutes for i in g["steps"]) < 12 * 60, g
+
+
 def test_steps_record_the_parameters_they_ran_with(synth_small, tmp_path):
     """Each step's record carries every parameter it ran with: the pipeline's value where it set one (marked changed),
     the default otherwise; a step without parameters records an empty list."""
@@ -197,6 +224,7 @@ def test_exit_codes_are_explained():
         assert "ran out of memory" in describe_exit(code) and "step.yaml" in describe_exit(code)
     assert "analysis.yaml" in describe_exit(-9, "method")
     assert describe_exit(1) == "exited with 1" and describe_exit("timeout") == "ran past the time limit"
+    assert describe_exit("timeout", limit_minutes=360) == "ran past its 360-minute time limit"
 
 
 def test_meta_methods_ask_for_their_job_size():

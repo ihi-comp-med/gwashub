@@ -38,6 +38,7 @@ narrative: >                         # optional: the detail, in plain words (the
   counts them per region and writes the table; warns when more than 1% of variants go.
 always_run: false                    # true only for steps that must run after a block (like the report)
 compute: {vcpus: 2, memory_gb: 16}   # optional: what the step needs on AWS Batch (default 2 vCPUs, 8 GB)
+timeout_minutes: 120                 # optional: stopped after this long (default 60, at most 600)
 ```
 
 `params` is a list of typed fields. The pipeline editor draws a form from it, and GWASHub rejects values of the

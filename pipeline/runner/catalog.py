@@ -28,6 +28,10 @@ DEFAULT_COMPUTE = {"vcpus": 2, "memory_gb": 8}
 # The most one job can ask for: the largest Batch instances are 4xlarge (16 vCPU, 128 GiB; the compute environments'
 # instance families in infra/gwashub_infra/parts.py), less what ECS keeps for itself. A bigger request would never start.
 MAX_COMPUTE = {"vcpus": 16, "memory_gb": 120}
+# How long a step may run before it is stopped (step.yaml `timeout_minutes:`). The cap stays inside the Batch job's own
+# 12-hour limit (infra/gwashub_infra/parts.py), which every step of the job shares.
+DEFAULT_TIMEOUT_MINUTES = 60
+MAX_TIMEOUT_MINUTES = 600
 
 
 @dataclass
@@ -47,6 +51,7 @@ class StepDef:
     pythonpath: list = field(default_factory=list)
     always_run: bool = False  # run even after the pipeline was blocked (e.g. the report)
     compute: dict = field(default_factory=dict)  # {"vcpus", "memory_gb"} this step needs on AWS Batch
+    timeout_minutes: int = DEFAULT_TIMEOUT_MINUTES  # stopped (and the run failed) after this long
     narrative: str = ""  # what the script does, in plain words (step.yaml `narrative:`; the website's step contract)
 
     @property
@@ -88,6 +93,7 @@ def load_steps(qc_steps_dir=QC_STEPS_DIR):
                 resources=list(d.get("resources") or []), optional_resources=list(d.get("optional_resources") or []),
                 params=P.defaults(schema), param_schema=schema,
                 pythonpath=[qc_steps_dir], always_run=bool(d.get("always_run")), compute=_compute(d.get("compute"), path),
+                timeout_minutes=_timeout(d.get("timeout_minutes"), path),
                 source={"repo": "gwashub", "path": os.path.relpath(os.path.join(workdir, d["command"][-1]), REPO_ROOT)},
             )
     return steps
@@ -102,6 +108,14 @@ def _compute(c, path):
     if over:
         raise ValueError(f"{path}: compute asks for more than one job can have ({', '.join(f'{k} {MAX_COMPUTE[k]}' for k in over)})")
     return c
+
+
+def _timeout(minutes, path):
+    if minutes is None:
+        return DEFAULT_TIMEOUT_MINUTES
+    if isinstance(minutes, bool) or not isinstance(minutes, int) or not 0 < minutes <= MAX_TIMEOUT_MINUTES:
+        raise ValueError(f"{path}: timeout_minutes must be a whole number from 1 to {MAX_TIMEOUT_MINUTES}")
+    return minutes
 
 
 def job_compute(steps):

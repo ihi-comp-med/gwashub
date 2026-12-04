@@ -130,11 +130,11 @@ def _count_rows(path):
         return max(sum(1 for _ in f) - 1, 0)
 
 
-def describe_exit(code, what="step") -> str:
+def describe_exit(code, what="step", limit_minutes=None) -> str:
     """Why a step or method process ended, in words: an out-of-memory kill (signal 9; 137 from `docker run`) says
     what to change, since it leaves no error message of its own."""
     if code == "timeout":
-        return "ran past the time limit"
+        return f"ran past its {limit_minutes}-minute time limit" if limit_minutes else "ran past the time limit"
     if not isinstance(code, int):
         return str(code)
     if code in (-signal.SIGKILL, 128 + signal.SIGKILL):
@@ -184,7 +184,7 @@ def start_run(input_path, out_dir, run_params=None):
             "rows": prof["rows"] if prof else None, "profile_input": prof}
 
 
-def run_steps(resolved, state, run_params, resource_dir, out_dir, indexes=None, timeout=3600, on_step=None):
+def run_steps(resolved, state, run_params, resource_dir, out_dir, indexes=None, on_step=None):
     """Run the steps with these indexes (default: all) on <out_dir>/working.tsv, updating state."""
     out_dir, resource_dir = os.path.abspath(out_dir), os.path.abspath(resource_dir)
     working = os.path.join(out_dir, "working.tsv")
@@ -253,7 +253,7 @@ def run_steps(resolved, state, run_params, resource_dir, out_dir, indexes=None, 
                     argv = [*_interpreter(entry.step.command), *step_args]
                 with open(os.path.join(step_dir, "output.txt"), "w") as out:
                     proc = subprocess.run(argv, cwd=entry.step.workdir, env=env, stdout=out, stderr=subprocess.STDOUT,
-                                          timeout=timeout)
+                                          timeout=entry.step.timeout_minutes * 60)
                 code = proc.returncode
             except subprocess.TimeoutExpired:
                 code = "timeout"
@@ -278,7 +278,7 @@ def run_steps(resolved, state, run_params, resource_dir, out_dir, indexes=None, 
             if os.path.exists(console) and os.path.getsize(console) == 0:
                 os.remove(console)  # the step printed nothing
             if code != 0 or not _valid_log(log):
-                reason = describe_exit(code) if code != 0 else "did not write a valid step log"
+                reason = describe_exit(code, limit_minutes=entry.step.timeout_minutes) if code != 0 else "did not write a valid step log"
                 if status == "completed":
                     status, stop_reason = "failed", f"{entry.step.title} crashed ({reason})"
                 res = {**base, "state": "error", "verdict": "fail", "exit_code": code, "duration": duration,
@@ -337,13 +337,13 @@ def finish_run(state, out_dir):
     return result
 
 
-def run_pipeline(resolved, input_path, run_params, resource_dir, out_dir, timeout=3600, on_step=None):
+def run_pipeline(resolved, input_path, run_params, resource_dir, out_dir, on_step=None):
     """Execute `resolved` (list of ResolvedEntry) in one go. Returns the result dict (also written to result.json).
 
     on_step(index, state, log) is called as steps start/finish (for progress reporting).
     """
     state = start_run(input_path, out_dir, run_params)
-    run_steps(resolved, state, run_params, resource_dir, out_dir, timeout=timeout, on_step=on_step)
+    run_steps(resolved, state, run_params, resource_dir, out_dir, on_step=on_step)
     return finish_run(state, out_dir)
 
 
