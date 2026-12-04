@@ -193,6 +193,18 @@ NGINX = """server {{
     # GWASHub bulk upload manifests are up to 20 MB.
     client_max_body_size 25m;
 
+    # The headers the AWS deployment's CloudFront policy adds (infra/gwashub_infra/app_stack.py). Only here: a location
+    # with an add_header of its own would drop them.
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    # FastAPI's API browser and schema. On AWS only /api/* reaches the API, so they aren't public there either.
+    location ~ ^/(docs|redoc|openapi[.]json)(/|$) {{
+        return 404;
+    }}
+
     location / {{
         proxy_pass http://{ip}:{port};
         proxy_set_header Host $host;

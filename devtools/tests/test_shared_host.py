@@ -359,6 +359,23 @@ def test_render_nginx_overwrites_forwarding_headers():
     assert conf.count("server {") == 2 and conf.count("location /") == 1
 
 
+def test_render_nginx_sends_the_cloudfront_security_headers():
+    https = sh.render_nginx(CFG, "/etc/nginx/ssl/site.crt", "/etc/nginx/ssl/site.key").split("server {")[1]
+    for line in ('add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;',
+                 "add_header X-Content-Type-Options nosniff always;", "add_header X-Frame-Options DENY always;",
+                 "add_header Referrer-Policy strict-origin-when-cross-origin always;"):
+        assert line in https, line
+    # A location with its own add_header would drop these, so the server block is the only place they appear.
+    assert sum(line.strip().startswith("add_header") for line in https.splitlines()) == 4
+
+
+def test_render_nginx_hides_the_api_docs():
+    conf = sh.render_nginx(CFG, "/etc/nginx/ssl/site.crt", "/etc/nginx/ssl/site.key")
+    rule = "location ~ ^/(docs|redoc|openapi[.]json)(/|$) {"
+    assert rule in conf
+    assert conf.split(rule)[1].split("}")[0].strip() == "return 404;"
+
+
 @pytest.mark.parametrize("bad", ["/etc/x;y", "/etc/x y", "/etc/x\n}", "/etc/$x", '/etc/"x'])
 def test_render_nginx_refuses_paths_that_would_break_the_config(bad):
     with pytest.raises(ValueError):
