@@ -147,7 +147,6 @@ ExecStart={exec_start}
 Restart=always
 RestartSec=5
 MemoryMax={memory}
-MemoryLimit={memory}
 CPUQuota={cpu}
 NoNewPrivileges=yes
 PrivateTmp=yes
@@ -294,14 +293,14 @@ def releases_to_remove(names: list[str], current: str, keep: int = 2) -> list[st
 
 
 def limits_in_force(systemctl_show: str) -> bool:
-    """True if every unit in `systemctl show <units> -p MemoryMax -p MemoryLimit` has a memory limit set.
+    """True if every unit in `systemctl show <units> -p MemoryMax` has a memory limit set.
 
-    Units are separated by a blank line; a unit counts if either property holds a value other than "no limit"."""
+    Units are separated by a blank line; a unit counts if its MemoryMax holds a value other than "no limit"."""
     blocks = [b for b in re.split(r"\n\s*\n", systemctl_show.strip()) if b.strip()]
     if not blocks:
         return False
     for block in blocks:
-        values = [line.split("=", 1)[1].strip() for line in block.splitlines() if line.startswith(("MemoryMax=", "MemoryLimit="))]
+        values = [line.split("=", 1)[1].strip() for line in block.splitlines() if line.startswith("MemoryMax=")]
         if not any(v not in UNLIMITED for v in values):
             return False
     return True
@@ -357,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "limits-ok":
             if limits_in_force(sys.stdin.read()):
                 return 0
-            return fail(["A service has no MemoryMax or MemoryLimit in force: the memory limits are not being applied"])
+            return fail(["A service has no MemoryMax in force: the memory limits are not being applied"])
         cfg = load_config(a.env)
         if a.cmd == "render-env":
             outputs = stack_outputs(a.env)

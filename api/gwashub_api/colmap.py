@@ -15,7 +15,8 @@ SYNONYMS = {
     "n": ["n", "ntotal", "totaln", "neff", "samplesize", "nsamples", "nobs"],
     "ncase": ["ncase", "ncases", "cases", "ncas", "nca", "numcases", "nevents"],
     "ncontrol": ["ncontrol", "ncontrols", "controls", "nctrl", "ncon", "nco", "numcontrols"],
-    "info": ["info", "rsq", "r2", "imputationinfo", "infoscore", "impinfo"],
+    "info": ["info", "rsq", "r2", "imputationinfo", "infoscore", "impinfo", "imputationquality",
+             "imputationqualityscore"],
 }
 
 
