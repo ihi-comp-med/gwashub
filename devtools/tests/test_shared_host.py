@@ -313,12 +313,13 @@ def test_render_unit_api():
     unit = sh.render_unit("api", CFG)
     assert ("ExecStart=/opt/gwashub/current/infra/shared_host/gwashub-run uvicorn gwashub_api.main:app --app-dir api "
             "--host 10.0.0.83 --port 8410 --proxy-headers --forwarded-allow-ips 10.0.0.12\n") in unit
-    for line in ("Description=GWASHub API", "User=gwashub", "Group=gwashub", "MemoryMax=1536M", "MemoryLimit=1536M",
+    for line in ("Description=GWASHub API", "User=gwashub", "Group=gwashub", "MemoryMax=1536M",
                  "CPUQuota=100%", "Restart=always", "RestartSec=5", "NoNewPrivileges=yes", "PrivateTmp=yes",
                  "ProtectHome=yes", "ProtectSystem=full", "After=network-online.target", "Wants=network-online.target",
                  "WantedBy=multi-user.target"):
         assert line + "\n" in unit, line
     assert unit.index("[Unit]") < unit.index("[Service]") < unit.index("[Install]")
+    assert "MemoryLimit" not in unit  # cgroup v1's name: systemd 252 warns that support for it will be removed
 
 
 def test_render_unit_worker():
@@ -327,7 +328,7 @@ def test_render_unit_worker():
     exec_start = next(line for line in unit.splitlines() if line.startswith("ExecStart="))
     assert exec_start == "ExecStart=/opt/gwashub/current/infra/shared_host/gwashub-run python -m gwashub_api.worker"
     assert "Description=GWASHub worker (Batch job events)\n" in unit
-    assert "MemoryMax=512M\n" in unit and "MemoryLimit=512M\n" in unit and "CPUQuota=50%\n" in unit
+    assert "MemoryMax=512M\n" in unit and "CPUQuota=50%\n" in unit
     assert "1536M" not in unit
 
 
@@ -335,7 +336,7 @@ def test_worker_unit_differs_from_api_unit_only_where_the_brief_says():
     api, worker = sh.render_unit("api", CFG).splitlines(), sh.render_unit("worker", CFG).splitlines()
     differing = [(a.split("=")[0]) for a, w in zip(api, worker) if a != w]
     assert len(api) == len(worker)
-    assert differing == ["Description", "ExecStart", "MemoryMax", "MemoryLimit", "CPUQuota"]
+    assert differing == ["Description", "ExecStart", "MemoryMax", "CPUQuota"]
 
 
 def test_render_unit_needs_single_nginx_address():
@@ -519,18 +520,18 @@ def test_releases_to_remove():
 
 
 def test_limits_in_force():
-    assert sh.limits_in_force("MemoryMax=infinity\nMemoryLimit=1610612736\n") is True
-    assert sh.limits_in_force("MemoryMax=infinity\nMemoryLimit=infinity\n") is False
-    assert sh.limits_in_force("MemoryMax=1610612736\nMemoryLimit=infinity\n") is True
-    assert sh.limits_in_force("MemoryMax=\nMemoryLimit=\n") is False
-    assert sh.limits_in_force("MemoryMax=18446744073709551615\nMemoryLimit=18446744073709551615\n") is False
+    assert sh.limits_in_force("MemoryMax=1610612736\n") is True
+    assert sh.limits_in_force("MemoryMax=infinity\n") is False
+    assert sh.limits_in_force("MemoryMax=\n") is False
+    assert sh.limits_in_force("MemoryMax=18446744073709551615\n") is False
     assert sh.limits_in_force("") is False
+    # MemoryLimit, which the units no longer set, doesn't count
+    assert sh.limits_in_force("MemoryMax=infinity\nMemoryLimit=1610612736\n") is False
 
 
 def test_limits_in_force_needs_every_unit_limited():
     """`systemctl show` of two units prints one block each: both must have a limit."""
-    limited = "MemoryMax=1610612736\nMemoryLimit=1610612736\n"
-    unlimited = "MemoryMax=infinity\nMemoryLimit=infinity\n"
+    limited, unlimited = "MemoryMax=1610612736\n", "MemoryMax=infinity\n"
     assert sh.limits_in_force(limited + "\n" + limited) is True
     assert sh.limits_in_force(limited + "\n" + unlimited) is False
     assert sh.limits_in_force(unlimited + "\n" + limited) is False
@@ -803,9 +804,9 @@ def test_cli_rejects_an_unknown_environment():
 
 
 def test_cli_limits_ok_reads_stdin():
-    assert cli("limits-ok", "example", stdin="MemoryMax=1610612736\nMemoryLimit=infinity\n").returncode == 0
-    out = cli("limits-ok", "example", stdin="MemoryMax=infinity\nMemoryLimit=infinity\n")
-    assert out.returncode != 0 and "Memory" in out.stderr
+    assert cli("limits-ok", "example", stdin="MemoryMax=1610612736\n").returncode == 0
+    out = cli("limits-ok", "example", stdin="MemoryMax=infinity\n")
+    assert out.returncode != 0 and "MemoryMax" in out.stderr
 
 
 def test_cli_prune_prints_names_to_delete():
@@ -869,3 +870,58 @@ def test_resources_bucket_for_three_stack_env(monkeypatch, tmp_path):
     monkeypatch.setattr(upload, "ROOT", str(tmp_path))
     assert upload.resources_bucket("x") == "resources-b"
     assert upload.admin_command("x") == "./devtools/aws_admin.sh x"
+
+
+class FakeS3:
+    """The calls main() makes: nothing in the bucket yet; records each upload's key and concurrency."""
+    def __init__(self, config):
+        self.config, self.uploads, self.manifests = config, [], []
+
+    def head_object(self, Bucket, Key):
+        from botocore.exceptions import ClientError
+        raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
+
+    def upload_file(self, path, bucket, key, Config):
+        self.uploads.append((key, Config.max_concurrency))
+
+    def put_object(self, Bucket, Key, Body, ContentType):
+        self.manifests.append(Key)
+
+
+def run_upload(monkeypatch, tmp_path, argv) -> FakeS3:
+    """main(argv) on one built file, with the bucket and AWS stubbed; returns the S3 client it made."""
+    from devtools import aws_upload_resources as upload
+    write_outputs(tmp_path, "x", {"Gwashub-x-Shared": {"OutResourcesBucket": "resources-b"}})
+    monkeypatch.setattr(upload, "ROOT", str(tmp_path))
+    (tmp_path / "k.tsv").write_text("x")
+    monkeypatch.setattr(upload, "manifest_entries", lambda keys: [
+        {"key": "k.tsv", "title": "K", "description": "", "build": "Any", "source": "", "sha256": "ab" * 32, "size": 1,
+         "path": str(tmp_path / "k.tsv")}])
+    made = []
+
+    class Session:
+        def __init__(self, **kw):
+            pass
+
+        def client(self, name, config=None):
+            made.append(FakeS3(config))
+            return made[0]
+
+    monkeypatch.setattr(upload.boto3, "Session", Session)
+    upload.main(argv)
+    return made[0]
+
+
+def test_upload_retries_dropped_connections(monkeypatch, tmp_path):
+    """A laptop's connection drops now and then (SSL EOF over Wi-Fi): the standard retry mode retries connection
+    errors with backoff, where the legacy default gave up a multi-GB file after 5 quick tries."""
+    s3 = run_upload(monkeypatch, tmp_path, ["x"])
+    assert s3.config.retries == {"mode": "standard", "max_attempts": 10}
+    assert s3.uploads == [(f"resources/shared/k.tsv/{'ab' * 8}/k.tsv", 4)]
+    assert len(s3.manifests) == 1
+
+
+def test_upload_streams(monkeypatch, tmp_path):
+    """--streams sets how many parts go up at once; fewer suits a weak connection."""
+    s3 = run_upload(monkeypatch, tmp_path, ["x", "--streams", "2"])
+    assert [c for _, c in s3.uploads] == [2]

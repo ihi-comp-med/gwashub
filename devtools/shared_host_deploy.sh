@@ -210,7 +210,7 @@ LIVE=1  # from here a failure prints the rollback command
 restart_and_wait
 
 echo "== 11. memory limits"
-remote sudo systemctl show gwashub-api gwashub-worker -p MemoryMax -p MemoryLimit | shared_host limits-ok "$ENV_NAME"
+remote sudo systemctl show gwashub-api gwashub-worker -p MemoryMax | shared_host limits-ok "$ENV_NAME"
 echo "  in force for both units"
 
 echo "== 12. the site"
