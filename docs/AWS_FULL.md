@@ -180,6 +180,7 @@ registered as shared resources, described by their `resources/catalog.yaml` entr
 
 ```bash
 python devtools/aws_upload_resources.py dev            # every file in local/resources/BUILT.tsv; skips files already there
+                                                       # (--streams 2 on a weak connection: fewer parts at once)
 ./devtools/aws_admin.sh dev add-resources s3://…/resources/shared/_manifests/<time>.json   # printed by the line above
 ```
 

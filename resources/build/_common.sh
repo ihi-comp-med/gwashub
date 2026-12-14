@@ -16,7 +16,9 @@ fetch() {
   local url=$1 dest=$DL/$2 sum=${3:-}
   if [ ! -e "$dest.ok" ]; then  # the marker is written once a download finishes
     log "downloading $url"
-    curl -fL --retry 5 --retry-delay 10 -C - -o "$dest" "$url"
+    # set -e doesn't apply inside $(fetch ...), so a failed download has to stop the build here
+    curl -fL --retry 5 --retry-delay 10 -C - -o "$dest" "$url" \
+      || { echo "Download failed: $url (run the script again to resume it)" >&2; exit 1; }
     touch "$dest.ok"
   fi
   if [ -n "$sum" ]; then

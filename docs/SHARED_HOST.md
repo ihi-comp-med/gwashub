@@ -67,7 +67,7 @@ policy**, `gwashub-broad-host`, to the host's existing instance role (see "One-o
 | `/opt/gwashub/data` | Scratch space, home and plot cache for the services |
 | `/opt/gwashub/rds-global-bundle.pem` | The RDS CA bundle the database connection verifies against |
 | `/etc/gwashub/env` | The settings and secrets (0600, owner `gwashub`), written by every deploy |
-| `/etc/systemd/system/gwashub-api.service`, `gwashub-worker.service` | The units, written by every deploy: `Restart=always`, `MemoryMax`/`MemoryLimit` and `CPUQuota` from `config.py`, `ProtectHome`, `ProtectSystem=full`, `PrivateTmp`. The API listens on the host's private IP only, and believes `X-Forwarded-*` headers only from the nginx machine |
+| `/etc/systemd/system/gwashub-api.service`, `gwashub-worker.service` | The units, written by every deploy: `Restart=always`, `MemoryMax` and `CPUQuota` from `config.py`, `ProtectHome`, `ProtectSystem=full`, `PrivateTmp`. The API listens on the host's private IP only, and believes `X-Forwarded-*` headers only from the nginx machine |
 
 ## The facts to collect
 
@@ -428,7 +428,9 @@ AWS_REGION=us-east-1 python devtools/aws_upload_resources.py broad     # run fro
 
 `AWS_REGION` matters: the script defaults to London. It reads the bucket from `infra/cdk-outputs-broad.json`, skips
 files already there, and prints the admin line, which reads the manifest from S3 with the host's role. 37 files, about 26 GB, so it takes a while
-from a laptop. After a database reset the same `add-resources` line registers them again without uploading anything.
+from a laptop. Dropped connections are retried; on a weak connection (Wi-Fi) add `--streams 2` to send fewer parts at once, and if a
+file still fails, run the same command again: files that finished are skipped. After a database reset the same `add-resources` line registers
+them again without uploading anything.
 
 **Logs.**
 
@@ -580,7 +582,7 @@ The service-linked roles for ECS, Batch and Spot are shared with anything else i
 | `The MySQL database has character set … and collation …` | The database wasn't created as in step 4. While it is still empty (the first deploy), `ALTER DATABASE gwashub CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;` fixes it; if it has tables, stop and ask, as they keep the old collation |
 | `gwashub-run: line N of /etc/gwashub/env is not KEY='value'` | A hand edit broke the env file, and neither service starts. Deploy again to rewrite it, or fix line N: `KEY='value'`, no spaces around `=`, and no single quote inside the value |
 | `gwashub-api and gwashub-worker are not both up and answering` | The deploy prints the journal. Usual causes: the database unreachable, a bad value in the env file, the port taken |
-| `A service has no MemoryMax or MemoryLimit in force` | systemd isn't applying the limits (Amazon Linux 2's systemd ignores `MemoryMax`; the units set `MemoryLimit` too). Check `systemctl show gwashub-api -p MemoryMax -p MemoryLimit` |
+| `A service has no MemoryMax in force` | systemd isn't applying the limits: `MemoryMax` needs cgroup v2, which Amazon Linux 2023 (systemd 252) has. Check `systemctl show gwashub-api -p MemoryMax` |
 | `/api/auth/mode answered …`, `/api/auth/users answered 200 …` or `/api/auth/login answered …` | The dev sign-in may be on. It shouldn't be possible: stop the API now (`sudo systemctl stop gwashub-api`) and find out why before anything else |
 | `/api/health answered 502` or could not reach the site | nginx, DNS or the certificate; from the nginx machine, `curl http://<host_private_ip>:<api_port>/api/health` |
 | Cognito shows `redirect_mismatch` | Users must use exactly `site_url`; Cognito returns only there |

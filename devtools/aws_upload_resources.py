@@ -2,6 +2,7 @@
 
     python devtools/aws_upload_resources.py dev                      # every file in local/resources/BUILT.tsv
     python devtools/aws_upload_resources.py dev genes_b38.tsv.gz     # just these
+    python devtools/aws_upload_resources.py dev --streams 2          # fewer parts at once, for a weak connection
     ./devtools/aws_admin.sh dev add-resources s3://.../manifest.json # printed at the end: registers them
 
 On a shared-host environment (its infra/cdk-outputs-<env>.json has a Gwashub-<env>-Shared stack) the bucket is that stack's
@@ -12,8 +13,10 @@ The website's upload dialog isn't practical for tens of GB, so this copies strai
 (AWS_PROFILE gwashub-<env>). Each file goes to resources/shared/<key>/<sha256 prefix>/<key>, so a file already
 there is skipped and a rebuilt file gets its own path. Titles, builds and sources come from resources/catalog.yaml.
 The manifest stays in the bucket: after a database reset, re-run the printed add-resources command; nothing is
-uploaded again.
+uploaded again. A dropped connection is retried (up to 10 tries per request, with backoff); if a file still fails, run
+the same command again: files already there are skipped.
 """
+import argparse
 import csv
 import datetime
 import json
@@ -23,6 +26,7 @@ import sys
 import boto3
 import yaml
 from boto3.s3.transfer import TransferConfig
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -75,12 +79,19 @@ def manifest_entries(keys: list[str] | None) -> list[dict]:
 def main(argv: list[str]):
     if not argv:
         sys.exit(__doc__)
-    env, keys = argv[0], argv[1:] or None
-    entries = manifest_entries(keys)
+    parser = argparse.ArgumentParser(description="Copy built reference files to an environment's resources bucket.")
+    parser.add_argument("env")
+    parser.add_argument("keys", nargs="*", help="files in local/resources/BUILT.tsv (default: all of them)")
+    parser.add_argument("--streams", type=int, default=4, help="parts of a file uploaded at once (default 4)")
+    a = parser.parse_args(argv)
+    env = a.env
+    entries = manifest_entries(a.keys or None)
     bucket = resources_bucket(env)
+    # standard mode retries connection errors (an SSL EOF on Wi-Fi, say) with backoff; legacy mode gives up sooner
     s3 = boto3.Session(profile_name=os.environ.get("AWS_PROFILE", f"gwashub-{env}"),
-                       region_name=os.environ.get("AWS_REGION", "eu-west-2")).client("s3")
-    transfer = TransferConfig(multipart_chunksize=64 * 1024 * 1024, max_concurrency=8)
+                       region_name=os.environ.get("AWS_REGION", "eu-west-2")).client(
+        "s3", config=Config(retries={"mode": "standard", "max_attempts": 10}))
+    transfer = TransferConfig(multipart_chunksize=64 * 1024 * 1024, max_concurrency=a.streams)
     total = sum(e["size"] for e in entries)
     print(f"{len(entries)} files, {total / 1e9:.1f} GB, to s3://{bucket}")
     for e in entries:

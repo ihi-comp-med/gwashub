@@ -264,6 +264,17 @@ def test_column_suggestion_coded_allele_names():
     assert (m["ea"], m["oa"], m["eaf"], m["ncase"]) == ("A_coded", "A_noncoded", "AFreq_coded", "n_events")
 
 
+def test_column_suggestion_imputation_quality():
+    """A real cohort file's header names INFO Imputation_quality_score; the wizard suggests it as INFO, with the rest."""
+    from gwashub_api.colmap import suggest
+    m = suggest(["Chromosome", "Position", "Variant_identifier", "Effect_allele", "Non_effect_allele", "Beta",
+                 "Standard_error", "Pvalue", "Effect_allele_frequency", "Imputation_quality_score"])["mapping"]
+    want = {"chr": "Chromosome", "pos": "Position", "ea": "Effect_allele", "oa": "Non_effect_allele", "beta": "Beta",
+            "se": "Standard_error", "p": "Pvalue", "eaf": "Effect_allele_frequency", "info": "Imputation_quality_score"}
+    assert want.items() <= m.items(), m
+    assert suggest(["CHR", "POS", "imputation_quality"])["mapping"]["info"] == "imputation_quality"
+
+
 def test_upload_runs_qc_and_enforces_dataset_permissions(client, synth_small):
     as_user(client, "jonas@example.org")
     up = upload(client, synth_small, synth_small["manifest"][0])
