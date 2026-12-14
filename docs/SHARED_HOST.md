@@ -231,7 +231,12 @@ nginx machine**:
 The block listens on 443 for the `site_url` name with that certificate, redirects port 80 to HTTPS, and proxies every path to
 `<host private IP>:<api_port>`. It **overwrites** `Host`, `X-Forwarded-Proto` and `X-Forwarded-For` instead of passing the client's values on
 (GWASHub believes those headers from this proxy only; dig-user-service's README records a past incident where an nginx didn't
-forward `Host`), and allows request bodies up to 25 MB for a bulk-upload manifest (data files go straight to S3).
+forward `Host`), and allows request bodies up to 25 MB for a bulk-upload manifest (data files go straight to S3). It adds the
+response headers the AWS deployment's CloudFront policy adds (HSTS for a year, `nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy: strict-origin-when-cross-origin`), and answers 404 for FastAPI's API browser and schema (`/docs`, `/redoc`,
+`/openapi.json`), which on AWS aren't public either because only `/api/*` reaches the API.
+
+If you installed the block before these were added, render it again and replace the old one (`sudo nginx -t`, then reload).
 
 Then, on the nginx machine and by whoever manages them:
 
