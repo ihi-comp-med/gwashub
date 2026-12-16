@@ -4,7 +4,8 @@ How to run GWASHub on hosts the Broad already pays for: the EC2 machine that run
 on the existing MySQL server, and the existing nginx proxy. Only the parts those can't supply go in AWS (files, sign-in,
 Batch, a queue), for about $5 a month fixed. This is the second deployment target; the first, GWASHub with its own
 network, database and load balancer, is `docs/AWS_FULL.md`. The code is the same (the website, the pipelines, the meta-analysis
-methods, the admin commands); what differs is where it runs. Nothing moves between the two systems: no data migration, separate user accounts.
+methods, the admin commands); what differs is where it runs. The two systems are separate, with
+separate user accounts. One project at a time can be moved from one to the other: `docs/PROJECT_TRANSFER.md`.
 
 This guide is for the Broad staff who deploy it: you need SSH and passwordless sudo on the shared host, and admin
 rights in the Broad AWS account. The environment is called `broad` below; its settings are `SHARED_HOSTS["broad"]` in

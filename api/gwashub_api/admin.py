@@ -7,6 +7,9 @@
     python -m gwashub_api.admin add-project ID "Name" SHORT --phenotype "All-cause HF" [--phenotype ...] [--quantitative LVEF]
     python -m gwashub_api.admin db-readonly-user        # Postgres: (re)create gwashub_readonly for browsing
     python -m gwashub_api.admin add-resources MANIFEST  # register shared resources already in storage
+    python -m gwashub_api.admin export-project PROJECT_ID            # move a project to another GWASHub
+    python -m gwashub_api.admin import-project EXPORT [--dry-run]    # (docs/PROJECT_TRANSFER.md)
+    python -m gwashub_api.admin invite-project PROJECT_ID [--resend] # invite its members who haven't signed in
 
 `add-resources` takes a JSON manifest written by devtools/aws_upload_resources.py (which copies the
 reference files to the resources bucket): {"resources": [{key, title, description, build, source,
@@ -25,7 +28,7 @@ import sys
 
 from sqlalchemy import select
 
-from gwashub_api import services, storage
+from gwashub_api import services, storage, transfer
 from gwashub_api.accounts import cognito_invite
 from gwashub_api.config import settings
 from gwashub_api.db import SessionLocal, create_all
@@ -113,6 +116,14 @@ def main(argv=None):
     m.add_argument("role", choices=["uploader", "reviewer"])
     ar = sub.add_parser("add-resources", help="register shared resources listed in a manifest (files already in storage)")
     ar.add_argument("manifest", help="location of the manifest JSON (s3://... or a local path)")
+    ex = sub.add_parser("export-project", help="write a project's records to storage, to import on another GWASHub")
+    ex.add_argument("project")
+    im = sub.add_parser("import-project", help="create a project from another GWASHub's export (copy its files first)")
+    im.add_argument("export", help="location of the export JSON (s3://... or a local path)")
+    im.add_argument("--dry-run", action="store_true", help="check everything and write nothing")
+    iv = sub.add_parser("invite-project", help="email an invitation to every member who hasn't signed in")
+    iv.add_argument("project")
+    iv.add_argument("--resend", action="store_true", help="send again to people already invited")
     args = ap.parse_args(argv)
 
     create_all()
@@ -168,6 +179,14 @@ def main(argv=None):
             print(f"{user.email} is now {args.role} in {args.project}")
         elif args.cmd == "add-resources":
             add_resources(db, json.loads(storage.read_bytes(args.manifest))["resources"])
+        elif args.cmd == "export-project":
+            print("\n".join(transfer.export_project(db, args.project)[1]))
+        elif args.cmd == "import-project":
+            print("\n".join(transfer.import_project(db, args.export, args.dry_run)))
+        elif args.cmd == "invite-project":
+            print("\n".join(transfer.invite_members(db, args.project, args.resend)))
+    except transfer.TransferError as e:
+        sys.exit(str(e))
     finally:
         db.close()
 

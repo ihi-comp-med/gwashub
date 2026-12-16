@@ -10,7 +10,7 @@ Read before substantial work:
 - `docs/AWS_FULL.md`: the AWS deployment (gwashub-dev, https://gwashub.com): design reasons, deploying, admin commands, costs
 - `docs/PRODUCTION_ROADMAP.md`: the road to production: domain plan, tasks in order with how/effort/cost, go-live checks
 - `CONTRIBUTING.md`: how consortia add QC steps, meta-analysis methods and images
-- `docs/AWS_ACCOUNT_SETUP.md` (accounts), `docs/VALIDATION_PLAN.md` (validation tests)
+- `docs/AWS_ACCOUNT_SETUP.md` (accounts), `docs/VALIDATION_PLAN.md` (validation tests), `docs/PROJECT_TRANSFER.md` (moving a project to another site)
 
 ## Layout
 
