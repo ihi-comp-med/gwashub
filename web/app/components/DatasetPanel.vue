@@ -12,27 +12,50 @@ const plotData = ref<any>(null)
 const leads = ref<any[]>([])
 let timer: ReturnType<typeof setInterval> | undefined
 
+const openSteps = ref(new Set<number>())
+const stepFiles = ref<Record<string, { path: string, size: number }[]>>({})  // sizes of each step's files, once expanded
+
+// Plots, lead loci and file sizes belong to one QC run: cleared when the dataset or its run changes, and a response
+// that arrives after that is dropped.
+const runKey = () => `${props.datasetId}:${d.value?.run?.id ?? ''}`
+function clearRun() {
+  plotData.value = null
+  leads.value = []
+  stepFiles.value = {}
+}
+
 async function load() {
-  if (!props.datasetId) return
+  const id = props.datasetId
+  if (!id) return
   try {
-    d.value = await api(`/datasets/${props.datasetId}`)
+    const fresh = await api<any>(`/datasets/${id}`)
+    if (props.datasetId !== id) return
+    if (fresh.run?.id !== d.value?.run?.id) clearRun()
+    d.value = fresh
     if (d.value.status !== 'processing') {
       clearInterval(timer)
       timer = undefined
       await loadArtifacts()
     }
   }
-  catch (e: any) { toast.add({ severity: 'error', summary: 'Could not load dataset', detail: e.message, life: 4000 }) }
+  catch (e: any) { if (props.datasetId === id) toast.add({ severity: 'error', summary: 'Could not load dataset', detail: e.message, life: 4000 }) }
 }
 async function loadArtifacts() {
+  const key = runKey(), id = d.value.id, run = d.value.run
   plotData.value = null
   leads.value = []
-  const steps = d.value?.run?.steps ?? []
+  const steps = run?.steps ?? []
+  for (const i of openSteps.value) if (steps[i]?.dir) loadStepFiles(steps[i].dir)
   const plots = steps.find((s: any) => s.artifacts?.some((a: any) => a.path === 'plot_data.json'))
-  if (plots) plotData.value = await api(`/datasets/${d.value.id}/files/artifact`, { query: { path: `${plots.dir}/plot_data.json` } }).catch(() => null)
+  if (plots) {
+    const data = await api(`/datasets/${id}/files/artifact`, { query: { path: `${plots.dir}/plot_data.json`, run_id: run.id } }).catch(() => null)
+    if (runKey() !== key) return
+    plotData.value = data
+  }
   const stats = steps.find((s: any) => s.artifacts?.some((a: any) => a.path === 'lead_loci.tsv'))
   if (stats) {
-    const tsv = await $fetch<string>(`/api/datasets/${d.value.id}/files/artifact`, { query: { path: `${stats.dir}/lead_loci.tsv` }, responseType: 'text' }).catch(() => '')
+    const tsv = await $fetch<string>(`/api/datasets/${id}/files/artifact`, { query: { path: `${stats.dir}/lead_loci.tsv`, run_id: run.id }, responseType: 'text' }).catch(() => '')
+    if (runKey() !== key) return
     const [head, ...lines] = tsv.trim().split('\n')
     const cols = head?.split('\t') ?? []
     leads.value = lines.filter(Boolean).map(l => Object.fromEntries(l.split('\t').map((v, i) => [cols[i], v])))
@@ -41,6 +64,7 @@ async function loadArtifacts() {
 watch(() => [visible.value, props.datasetId], () => {
   clearInterval(timer)
   d.value = null
+  clearRun()
   if (visible.value && props.datasetId) {
     load()
     timer = setInterval(() => d.value?.status === 'processing' && load(), 2000)
@@ -56,7 +80,6 @@ const note = ref('')
 const busy = ref(false)
 const overriding = ref(false)
 // Processing steps: one line each (title, verdict); expanded, the step log laid out as the step contract.
-const openSteps = ref(new Set<number>())
 function toggleStep(i: number) {
   const n = new Set(openSteps.value)
   n.has(i) ? n.delete(i) : n.add(i)
@@ -64,10 +87,11 @@ function toggleStep(i: number) {
   const s = steps.value[i]
   if (n.has(i) && s?.dir && d.value?.run?.id && !stepFiles.value[s.dir]) loadStepFiles(s.dir)
 }
-watch(() => props.datasetId, () => { openSteps.value = new Set(); stepFiles.value = {} })
-const stepFiles = ref<Record<string, { path: string, size: number }[]>>({})  // sizes of each step's files, once expanded
+watch(() => props.datasetId, () => { openSteps.value = new Set() })
 async function loadStepFiles(dir: string) {
+  const key = runKey()
   const files = await api<any[]>(`/datasets/${d.value.id}/runs/${d.value.run.id}/files`, { query: { dir } }).catch(() => [])
+  if (runKey() !== key) return
   stepFiles.value = { ...stepFiles.value, [dir]: files }
 }
 const fileSize = (s: any, path: string) => stepFiles.value[s.dir]?.find(f => f.path === `${s.dir}/${path}`)?.size
