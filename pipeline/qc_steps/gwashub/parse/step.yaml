@@ -19,7 +19,7 @@ command: [Rscript, parse.R]
 image: gwashub/base-r
 default_on_fail: block
 resources: []
-compute: {vcpus: 2, memory_gb: 32}
+compute: {vcpus: 2, memory_gb: 96}   # reads the upload as text: about 1 GB per million rows (58.8M rows ran out at 32 GB); an r7g.4xlarge
 params:
   - {key: fill_counts, label: Fill sample sizes from the study details, type: boolean, default: true,
      help: Rows without N, cases or controls get the dataset's totals}
