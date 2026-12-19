@@ -1145,6 +1145,19 @@ def _cognito_login(client, issued, token):
     return client.get("/api/auth/callback", params={"code": "code1", "state": q["state"][0]}, follow_redirects=False)
 
 
+def test_data_location(monkeypatch):
+    """The About page says where this site keeps its files: from the AWS region, and nothing for a local folder."""
+    from gwashub_api.config import Settings
+    monkeypatch.setenv("GWASHUB_STORAGE", "local")
+    assert Settings().data_location == ""
+    monkeypatch.setenv("GWASHUB_STORAGE", "s3")
+    for kind in ("UPLOADS", "RESULTS", "RESOURCES"):
+        monkeypatch.setenv(f"GWASHUB_{kind}_BUCKET", kind.lower())
+    for region, place in (("eu-west-2", "London, UK"), ("us-east-1", "Northern Virginia, US"), ("eu-north-1", "eu-north-1")):
+        monkeypatch.setenv("AWS_REGION", region)
+        assert place in Settings().data_location
+
+
 def test_cognito_sign_in(cognito_mode):
     client, issued, make_token = cognito_mode
     assert client.get("/api/auth/mode").json()["mode"] == "cognito"

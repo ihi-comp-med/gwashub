@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>GWASHub: how it works</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=block"><link rel="stylesheet" href="poster.css">
+<style>
+.people .r { margin-bottom:10px; } .people p { margin-top:3px; font-size:12.8px; }
+.blocks { display:grid; grid-template-columns:410px 1fr; gap:18px; }
+.cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .cards p { font-size:12.4px; }
+.steps { display:flex; gap:6px; margin:5px 0 9px; } .grp { background:#d8ebe6; border-radius:8px; padding:6px 6px 4px; text-align:center; }
+.grp div { display:flex; gap:5px; } .st { flex:1; background:var(--teal); color:#fff; border-radius:6px; font-size:12px; font-weight:600; line-height:1.2; min-height:52px; display:flex; align-items:center; justify-content:center; padding:3px 5px; }
+.grp small { font-size:11.5px; color:#17685d; font-weight:600; }
+.notes { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; } .notes p { font-size:12.6px; }
+.ma { display:flex; gap:22px; align-items:stretch; position:relative; } .ma .card { flex:1; } .ma ul { list-style:none; } .ma li { font-size:12.6px; padding-left:11px; text-indent:-11px; } .ma li::before { content:"•"; color:var(--teal); margin-right:5px; }
+.th { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; text-align:center; font-size:12px; color:var(--mut); } .th svg { display:block; width:100%; height:62px; background:#fff; border:1.4px solid var(--amber); border-radius:7px; margin-bottom:3px; }
+.box { position:absolute; z-index:2; padding:8px 11px; } .box p { font-size:12.2px; line-height:1.32; } .fill { color:#fff; border:0; } .fill p { color:#e3e9f2; }
+.lab { position:absolute; z-index:3; font-size:12.4px; line-height:1.28; } .n { display:inline-flex; width:19px; height:19px; border-radius:50%; background:var(--ink); color:#fff; font-size:11.5px; font-weight:700; align-items:center; justify-content:center; margin-right:5px; vertical-align:-1px; }
+.on { background:var(--bg); padding:0 7px; }
+svg.flow { position:absolute; inset:0; width:100%; height:100%; z-index:1; }
+.q { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin:6px 0 5px; } .q span { background:#fff; border:1px solid #a9d5cc; border-radius:6px; padding:4px 7px; font-size:12px; font-weight:600; line-height:1.25; } .q i { display:block; font-style:normal; font-weight:400; color:var(--mut); }
+.bk { display:flex; gap:7px; margin:5px 0; } .bk span { flex:1; background:var(--amberbg); border-radius:6px; text-align:center; font-weight:600; padding:4px; }
+.tick li { list-style:none; padding-left:19px; position:relative; margin-bottom:5px; font-size:12.8px; } .tick li::before { content:"✓"; position:absolute; left:1px; font-weight:700; color:var(--c); }
+.leg { display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; font-size:12.4px; color:var(--mut); } .leg i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-2px; }
+</style></head><body>
+<h1>GWASHub: how it works</h1><span class="sub">Upload GWAS summary statistics, run them through versioned QC, meta-analyse what passes</span>
+
+<section class="panel people" style="left:24px;top:94px;width:276px;height:398px"><h2>People and roles</h2>
+ <div class="r"><span class="pill">Uploader</span><p>Uploads their cohort's summary statistics and starts QC. Opens only their own datasets.</p></div>
+ <div class="r"><span class="pill">Reviewer</span><p>Sees every dataset in the project, reviews QC, manages members and pipelines, runs meta-analyses.</p></div>
+ <div class="r"><span class="pill">Platform admin</span><p>Creates projects; adds shared reference files.</p></div>
+ <div class="r"><span class="pill">Consortium developer</span><p>Adds steps, methods and images by pull request, after code review.</p></div>
+ <div class="card red"><p>The server checks permissions on every request.</p></div>
+</section>
+
+<section class="panel" style="left:318px;top:94px;width:1028px;height:398px"><h2>The building blocks</h2><div class="blocks">
+ <div><h3 style="color:var(--teal)">A QC step is made of</h3><div class="cards">
+  <div class="card teal"><h3>Script</h3><p>Any language. Reads one table, writes one table.</p></div>
+  <div class="card teal"><h3>Image</h3><p>The software it runs in, pinned by digest.</p></div>
+  <div class="card amber"><h3>Reference files</h3><p>Such as the genome, dbSNP and 1000 Genomes. It gets only those it declares.</p></div>
+  <div class="card teal"><h3>Parameters</h3><p>Typed settings with limits, set on the website and checked by the server.</p></div>
+  <div class="card red"><h3>On fail</h3><p>Block the run, flag it and carry on, or continue.</p></div>
+  <div class="card"><h3>Step log</h3><p>Metrics and a verdict: pass, warn or fail.</p></div></div>
+  <p style="margin-top:8px"><code>--input --resources --params --log</code></p><p style="font-size:12.4px">Every step has the same contract, and never touches the database or the network.</p>
+ </div>
+ <div><h3 style="color:var(--teal)">A pipeline is an ordered list of steps. The default:</h3>
+  <div class="steps">
+   <div class="grp" style="flex:1.45"><div><span class="st">Parse</span><span class="st">Filter</span></div><small>base-r</small></div>
+   <div class="grp" style="flex:2.1"><div><span class="st">Harmonise and liftover</span><span class="st">EAF check</span></div><small>vcf</small></div>
+   <div class="grp" style="flex:1.15"><div><span class="st">LD score regression</span></div><small>ldsc</small></div>
+   <div class="grp" style="flex:3"><div><span class="st">Summary statistics</span><span class="st">Manhattan &amp; QQ plots</span><span class="st">QC report</span></div><small>base</small></div></div>
+  <p style="font-size:12.6px;margin-bottom:10px">Neighbouring steps that share an image run together as one job, so the default pipeline runs as four jobs.</p>
+  <div class="card amber" style="background:var(--amberbg);margin-bottom:11px"><p style="color:var(--amberink)"><b>One table format.</b> Parse reads any upload, using the columns mapped at upload. Every later step reads and writes the same table. The result is a cleaned GRCh38 file, plots and a QC report.</p></div>
+  <div class="notes">
+   <p><b>Versioned.</b> Each project has named pipelines, one of them the default. A version fixes its steps, settings and reference files.</p>
+   <p><b>Before and after.</b> Every run profiles the upload and the cleaned file, and counts the rows each step removed.</p>
+   <p><b>Made to fit.</b> Reviewers choose, order and tune the steps on the website.</p>
+   <p><b>Open to additions.</b> Consortium steps and images sit beside GWASHub's own.</p></div>
+ </div></div>
+</section>
+
+<section class="panel" style="left:1364px;top:94px;width:532px;height:398px"><h2>Meta-analysis</h2>
+ <p style="margin-bottom:9px">Reviewers choose datasets that passed QC, by phenotype, ancestry and sex, and a method.</p>
+ <div class="ma"><div class="card teal"><h3>Method</h3><p style="margin:5px 0"><span class="pill" style="background:var(--teal)">GWAMA</span> default</p><p style="margin:5px 0"><span class="pill" style="background:var(--teal)">METAL</span></p><p style="margin:5px 0;font-size:12.6px">Consortium methods, by pull request</p></div>
+  <svg style="position:absolute;left:calc(50% - 11px);top:56px" width="22" height="14"><path d="M1 7h14" stroke="#1F8F80" stroke-width="2"/><path d="M13 1l8 6-8 6z" fill="#1F8F80"/></svg>
+  <div class="card teal"><h3>Then GWASHub adds</h3><ul><li>lead loci, by LD clumping against 1000 Genomes</li><li>nearest genes</li><li>forest and locus plots</li><li>checks on each dataset: direction, outliers, λGC, LDSC intercept</li></ul></div></div>
+ <div class="th">
+  <div><svg viewBox="0 0 110 62" id="man"></svg>Manhattan plot</div>
+  <div><svg viewBox="0 0 110 62"><path d="M55 6v50" stroke="#aaa" stroke-dasharray="3 2"/><g stroke="#1F3A63" stroke-width="1.6" fill="#1F3A63"><path d="M40 13h36M50 25h36M36 37h44"/><path d="M55 10h6v6h-6zM65 22h6v6h-6zM55 34h6v6h-6z"/></g><path d="M50 50l12-5 12 5-12 5z" fill="#1F8F80"/></svg>Forest plot</div>
+  <div><svg viewBox="0 0 110 62" id="loc"></svg>Locus plot</div>
+  <div><svg viewBox="0 0 110 62"><path d="M8 8h94v9H8z" fill="#F6DDB0"/><path d="M8 26h94M8 36h94M8 46h94M8 55h94M38 8v47M70 8v47" stroke="#cfcabd"/></svg>Results table</div></div>
+ <p style="margin-top:9px;font-size:12.4px">Each meta-analysis runs as one job, in its method's own image.</p>
+</section>
+
+<section class="panel" id="flow" style="left:24px;top:520px;width:1872px;height:330px"><h2>From upload to result</h2>
+ <svg class="flow"><defs>
+  <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0l8 4-8 4z" fill="context-stroke"/></marker></defs>
+  <g fill="none" stroke-width="2" marker-end="url(#a)">
+   <path d="M70 118V36H1478" stroke="#E8A33D"/><path d="M1480 70H122V116" stroke="#E8A33D"/>
+   <path d="M172 168H328" stroke="#1F3A63"/><path d="M95 220V248" stroke="#C94F35" stroke-dasharray="6 4"/><path d="M250 279H400V232" stroke="#C94F35" stroke-dasharray="6 4"/>
+   <path d="M560 168H798" stroke="#1F8F80" stroke-dasharray="6 4"/><path d="M1480 178H1232" stroke="#1F8F80"/>
+   <path d="M1230 118H1478" stroke="#E8A33D" marker-start="url(#b)"/>
+   <path d="M1230 216H1440V272H1478" stroke="#1F8F80" stroke-dasharray="6 4"/><path d="M1480 296H1232" stroke="#1F8F80" stroke-dasharray="6 4"/>
+   <path d="M1010 285H912" stroke="#1F3A63"/><path d="M500 230V285H678" stroke="#1F3A63"/></g>
+  <path d="M1241 113l-9 5 9 5z" fill="#E8A33D"/><path d="M509 240l-9-9-5 9z" fill="none"/></svg>
+ <div class="lab on" style="left:470px;top:26px"><span class="n">1</span>Upload straight to storage, in parts, by short-lived signed link. The file never passes through the API.</div>
+ <div class="lab on" style="left:470px;top:60px"><span class="n">7</span>Download by short-lived signed link, after a permission check</div>
+ <div class="box card navy" style="left:20px;top:118px;width:152px;height:102px"><h3>Your browser</h3><p>The website, or the bulk upload script</p></div>
+ <div class="lab" style="left:214px;top:148px">HTTPS only</div>
+ <div class="box card red" style="left:20px;top:250px;width:230px;height:60px"><h3>Sign-in: Amazon Cognito</h3><p>Invitation and authenticator app</p></div>
+ <div class="lab" style="left:262px;top:285px;color:var(--mut)">verified identity</div>
+ <div class="box fill" style="left:330px;top:106px;width:230px;height:124px;background:var(--navy);border-radius:8px"><h3>Website and API</h3><p>Nuxt website and FastAPI service. Checks who may see or do what, and keeps the records of every project, dataset and run.</p></div>
+ <div class="lab" style="left:572px;top:128px;width:214px"><span class="n">2</span>Submit jobs, each waiting</div><div class="lab" style="left:596px;top:147px">for the one before</div>
+ <div class="box card teal" style="left:800px;top:100px;width:430px;height:130px;background:var(--tealbg)"><h3>Compute: AWS Batch</h3><div class="q"><span>QC, ARM<i>Spot machines</i></span><span>QC, Intel<i>Spot machines</i></span><span>Meta-analysis<i>On-Demand machines</i></span></div><p>Machines start when there is work and stop after it. One taken back by AWS is replaced, and its job starts again.</p></div>
+ <div class="lab" style="left:1244px;top:123px;width:232px"><span class="n">4</span>Read inputs; write results, live</div><div class="lab" style="left:1268px;top:140px">progress</div>
+ <div class="lab" style="left:1244px;top:184px"><span class="n">3</span>Images pinned by digest</div>
+ <div class="lab" style="left:1244px;top:221px"><span class="n">5</span>Job finished or failed</div>
+ <div class="box card amber" style="left:1480px;top:20px;width:372px;height:116px"><h3>Files: Amazon S3</h3><div class="bk"><span>uploads</span><span>results</span><span>reference files</span></div><p>Private, encrypted and versioned: deleted or replaced files can be recovered for a limited time.</p></div>
+ <div class="box card teal" style="left:1480px;top:150px;width:372px;height:56px"><h3>Images: Amazon ECR</h3><p>The software each step and method runs in</p></div>
+ <div class="box card" style="left:1480px;top:250px;width:372px;height:60px;border-color:var(--grey)"><h3>Job events: Amazon EventBridge and SQS</h3><p>A queue, so no finished job is missed</p></div>
+ <div class="box fill" style="left:1010px;top:254px;width:220px;height:60px;background:var(--navy);border-radius:8px"><h3>Worker</h3><p>Also checks unfinished runs</p></div>
+ <div class="lab" style="left:922px;top:262px"><span class="n">6</span>Record</div>
+ <div class="box card amber" style="left:680px;top:254px;width:230px;height:60px"><h3>Database</h3><p>PostgreSQL or MySQL</p></div>
+</section>
+
+<section class="panel" style="left:24px;top:876px;width:1872px;height:176px;display:grid;grid-template-columns:1.28fr 1.1fr .92fr .68fr;gap:26px"><h2>Security and reproducibility</h2>
+ <div style="--c:var(--red)"><h3 style="color:var(--red);margin-bottom:6px">Security</h3><ul class="tick"><li>Invitation-only sign-in, with an authenticator app for everyone</li><li>Files are private, encrypted at rest (KMS) and sent only over TLS</li><li>Batch jobs read uploads and reference files and write results, nothing else</li><li>The API takes requests only from the site's own front door</li></ul></div>
+ <div style="--c:var(--teal)"><h3 style="color:var(--teal);margin-bottom:6px">Every run records</h3><ul class="tick"><li>the pipeline version, its steps and the settings they used</li><li>the images, by digest</li><li>the reference files, by version and checksum</li><li>each step's log and verdict, and the data before and after</li></ul></div>
+ <div style="--c:var(--amber)"><h3 style="color:var(--amberink);margin-bottom:6px">Where it runs</h3><p style="font-size:12.8px">GWASHub can run in an AWS account of its own, on servers an institution already has, or on a laptop with synthetic data. The code is the same.</p><p style="font-size:12.8px;margin-top:6px">Each site keeps its own data and accounts. Its About page says <b>where its data is stored</b>.</p></div>
+ <div class="card"><h3 style="margin-bottom:6px">Legend</h3><div class="leg"><span><i style="background:var(--navy)"></i>Website, API</span><span><i style="background:var(--teal)"></i>Compute</span><span><i style="background:var(--amber)"></i>Data, files</span><span><i style="background:var(--red)"></i>Security</span><span><i style="background:var(--purple)"></i>People</span><span><i style="background:var(--grey)"></i>Events</span></div>
+ <p style="margin-top:7px;font-size:12.4px">Solid: data. Dashed: control.<br><span class="n">1</span>to <span class="n" style="margin-left:4px">7</span>the path of a QC run</p></div>
+</section>
+<footer><span>GWASHub · in collaboration with HERMES and the Cardiovascular Disease Knowledge Portal</span><span>As of December 2026</span></footer>
+<script>
+let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647,ns='http://www.w3.org/2000/svg',dot=(e,x,y,c,q=1.1)=>{const n=document.createElementNS(ns,'circle');n.setAttribute('cx',x);n.setAttribute('cy',y);n.setAttribute('r',q);n.setAttribute('fill',c);e.append(n)}
+for(let i=0;i<420;i++){const x=5+r()*100,k=Math.floor(x/9),peak=[2,6,9].includes(k)&&Math.abs(x-k*9-4.5)<1.3;dot(man,x,56-(peak?r()*44:-Math.log(r())*4),k%2?'#1F8F80':'#1F3A63',.9)}
+man.insertAdjacentHTML('beforeend','<path d="M4 28h102" stroke="#C94F35" stroke-dasharray="3 2"/>')
+for(let i=0;i<60;i++){const x=6+r()*98,h=40*Math.exp(-((x-55)**2)/260);dot(loc,x,50-h*r()-r()*5,h>18?'#1F8F80':'#8b98a8',1.5)}
+dot(loc,55,8,'#C94F35',2.6)
+</script></body></html>

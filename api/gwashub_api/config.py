@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AUTH_MODES = ("dev", "cognito")
+REGION_PLACES = {"eu-west-2": "London, UK (AWS eu-west-2)", "us-east-1": "Northern Virginia, US (AWS us-east-1)"}
 
 
 def _db_url(data_dir: str) -> str:
@@ -53,6 +54,8 @@ class Settings:
         # Files: "local" (folders under data_dir) or "s3" (three buckets).
         self.storage = env("GWASHUB_STORAGE", "local")
         self.aws_region = env("AWS_REGION", env("AWS_DEFAULT_REGION", "eu-west-2"))
+        # Where the files are kept, as the About page says it; empty when they are in a local folder.
+        self.data_location = REGION_PLACES.get(self.aws_region, f"AWS region {self.aws_region}") if self.storage == "s3" else ""
         self.buckets = {"uploads": env("GWASHUB_UPLOADS_BUCKET", ""), "results": env("GWASHUB_RESULTS_BUCKET", ""),
                         "resources": env("GWASHUB_RESOURCES_BUCKET", "")}
         self.presign_seconds = int(env("GWASHUB_PRESIGN_SECONDS", "900"))

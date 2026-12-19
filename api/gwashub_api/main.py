@@ -51,8 +51,8 @@ def dev_mode() -> bool:
 
 @app.get("/api/auth/mode")
 def auth_mode():
-    """Public: which sign-in form the website should show, and the environment banner."""
-    return {"mode": settings().auth_mode, "banner": settings().banner}
+    """Public: which sign-in form the website should show, the environment banner, and where the files are kept."""
+    return {"mode": settings().auth_mode, "banner": settings().banner, "data_location": settings().data_location}
 
 
 @app.post("/api/auth/login")

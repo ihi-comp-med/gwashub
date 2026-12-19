@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { data } = useApiGet<any>('/steps/default')
+const { data: site } = useApiGet<{ data_location: string }>('/auth/mode')
 const template = computed(() => (data.value?.template ?? []).map((k: string) => data.value.steps.find((s: any) => s.key === k)).filter(Boolean))
 const optional = computed(() => (data.value?.steps ?? []).filter((s: any) => !data.value.template.includes(s.key)))
 const logoSrc = '/brand/hermes-logo-full.png'
@@ -68,23 +69,16 @@ const onFail: Record<string, string> = {
 
     <h2>Data handling</h2>
     <ul class="plain">
+      <li v-if="site?.data_location">This site stores uploads, results and reference files in {{ site.data_location }}.</li>
       <li>Files are stored privately and only reachable through permission-checked links.</li>
       <li>Reference files are checksummed and versioned; a pipeline version records the exact files and code it used.</li>
       <li>Only summary statistics are accepted. Reviewers confirm that reference files contain no individual-level data.</li>
     </ul>
 
-    <!-- The posters live in docs/images (served as /posters); their prompts, kept up to date, in docs/IMAGE_PROMPTS.md. -->
+    <!-- docs/images is served as /posters; the posters are drawn from docs/posters (render.sh). -->
     <h2>The whole picture</h2>
     <a href="/posters/GWASHub-how-it-works.png" target="_blank" rel="noopener" class="poster">
-      <img src="/posters/GWASHub-how-it-works.png" loading="lazy" alt="How GWASHub works: people and roles, QC steps and pipelines, meta-analysis, and the AWS deployment">
-    </a>
-    <p class="muted small">Click to open it full size.</p>
-
-    <h2>Developers</h2>
-    <p class="muted">The software behind GWASHub, from the website down to the AWS infrastructure. How consortia add QC steps,
-      meta-analysis methods and images is in CONTRIBUTING.md in the repository.</p>
-    <a href="/posters/GWASHub-stack.png" target="_blank" rel="noopener" class="poster">
-      <img src="/posters/GWASHub-stack.png" loading="lazy" alt="The GWASHub stack: website, API and worker, pipeline jobs and images, data, and infrastructure as code">
+      <img src="/posters/GWASHub-how-it-works.png" loading="lazy" alt="How GWASHub works: people and roles, QC steps and pipelines, meta-analysis, and the path of a file from upload to result">
     </a>
     <p class="muted small">Click to open it full size.</p>
   </div>

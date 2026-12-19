@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>GWASHub: the stack</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=block"><link rel="stylesheet" href="poster.css">
+<style>
+.row { display:grid; grid-template-columns:160px repeat(4,1fr); gap:10px; margin-bottom:10px; } .row p { font-size:12.4px; }
+.k { border-radius:8px; color:#fff; padding:10px 12px; } .k h3 { font-size:16px; } .k code { color:inherit; } .k p { color:inherit; margin-top:6px; opacity:.92; }
+.row sup { font-size:11px; color:var(--amberink); font-weight:600; margin-left:3px; }
+.im { display:grid; grid-template-columns:1fr 1fr; gap:3px 14px; font-size:12.2px; color:var(--mut); }
+ol { list-style:none; counter-reset:n; } ol li { counter-increment:n; padding-left:24px; position:relative; margin-bottom:5px; font-size:12.5px; } ol li::before { content:counter(n); position:absolute; left:0; top:0; width:17px; height:17px; border-radius:50%; background:var(--ink); color:#fff; font-size:11px; font-weight:700; text-align:center; line-height:17px; }
+</style></head><body>
+<h1>GWASHub: the stack</h1><span class="sub">One monorepo: a Nuxt website, a FastAPI service, pipeline images, and AWS CDK for the deployments</span>
+
+<section class="panel" style="left:24px;top:94px;width:1056px;height:778px"><h2>Layers, from the browser down</h2>
+ <div class="row" style="height:128px"><div class="k" style="background:var(--navy)"><h3>Website</h3><code>web/</code><p>Built to static files</p></div>
+  <div class="card navy"><h3>Nuxt<sup>4</sup></h3><p>Single-page app in Vue and TypeScript, no server rendering.</p></div>
+  <div class="card navy"><h3>PrimeVue<sup>4</sup></h3><p>Components on the Aura theme, with PrimeIcons and the Inter typeface. Pinned to version 4.</p></div>
+  <div class="card navy"><h3>Own plots</h3><p>Manhattan, QQ, forest and locus plots, drawn in the browser.</p></div>
+  <div class="card navy"><h3>Uploads in parts</h3><p>Large files go straight to storage by signed link, while you use the rest of the site.</p></div></div>
+ <div class="row" style="height:128px"><div class="k" style="background:var(--navy)"><h3>API and worker</h3><code>api/</code><p>Same code, different command</p></div>
+  <div class="card navy"><h3>Python<sup>3.12</sup></h3><p>In an ARM image on ECS, or a virtual environment on a shared host.</p></div>
+  <div class="card navy"><h3>FastAPI, Uvicorn</h3><p>Projects, datasets, pipelines, meta-analysis and sign-in. Permissions are enforced here.</p></div>
+  <div class="card navy"><h3>SQLAlchemy, Alembic</h3><p>Database models and versioned migrations, for PostgreSQL, MySQL and SQLite.</p></div>
+  <div class="card navy"><h3>boto3, httpx, PyJWT</h3><p>S3, Batch and SQS; calls to Cognito; signed sign-in tokens.</p></div></div>
+ <div class="row" style="height:204px"><div class="k" style="background:var(--teal)"><h3>Pipeline jobs</h3><code>pipeline/</code><p>Steps and methods run inside these images, one Batch job per image group</p></div>
+  <div class="card teal"><h3>Runner</h3><p>One process per step. Runs a job locally or on Batch, and publishes the running step's last output lines.</p><p style="margin-top:8px"><code style="font-size:11px">python -m pipeline.runner</code></p></div>
+  <div class="card teal"><h3>Steps and methods</h3><p>A step is a script, a <code>step.yaml</code> with typed parameters, CPU and memory, and its test. A method is a script and an <code>analysis.yaml</code>.</p></div>
+  <div class="card teal" style="grid-column:span 2;background:var(--tealbg)"><h3>Images <span style="font-weight:400;font-size:12.4px;color:var(--mut)">consortium images build from these</span></h3><div class="im">
+   <div><code>gwashub/base</code><br>Python, the runner, PLINK 2, bcftools</div><div><code>gwashub/base-r</code><br>base, plus R</div>
+   <div><code>gwashub/vcf</code> (Intel)<br>bcftools liftover, gwas2vcf</div><div><code>gwashub/ldsc</code> (Intel)<br>LD score regression</div>
+   <div><code>gwashub/gwama</code><br>base, plus GWAMA</div><div><code>gwashub/metal</code><br>base, plus METAL</div></div>
+   <p style="margin-top:5px"><b>Methods:</b> GWAMA (default), METAL, and consortium methods by pull request</p></div></div>
+ <div class="row" style="height:118px"><div class="k" style="background:#B87512"><h3>Data</h3><p>Records in a database, files in object storage</p></div>
+  <div class="card amber"><h3>Database</h3><p>PostgreSQL 16 on Amazon RDS, or an existing MySQL server. SQLite on a laptop.</p></div>
+  <div class="card amber"><h3>Amazon S3</h3><p>Uploads, results and reference files: encrypted (KMS) and versioned.</p></div>
+  <div class="card amber"><h3>Reference files</h3><p>Each has a source, version, licence and checksum: <code style="font-size:11px">resources/catalog.yaml</code></p></div>
+  <div class="card amber"><h3>Synthetic data</h3><p>Made-up datasets and reference files for local work and tests.</p></div></div>
+ <div class="row" style="height:122px;margin:0"><div class="k" style="background:var(--ink)"><h3>Infrastructure as code</h3><code>infra/</code></div>
+  <div class="card"><h3>AWS CDK in Python<sup>2</sup></h3><p><b>Own account:</b> three stacks, Network, Data and App.<br><b>Shared host:</b> one stack, Shared.</p></div>
+  <div class="card"><h3>Amazon ECR</h3><p>Pipeline images, scanned on push and pinned by digest in each job.</p></div>
+  <div class="card"><h3>AWS Batch</h3><p>QC on Spot machines (ARM and Intel), meta-analyses on On-Demand. Scales to zero.</p></div>
+  <div class="card"><h3>Amazon Cognito</h3><p>Sign-in by invitation, with an authenticator app for everyone.</p></div></div>
+</section>
+
+<section class="panel" style="left:1098px;top:94px;width:798px;height:590px"><h2>Where it runs</h2>
+ <p style="margin-bottom:7px">The same code in all three; only configuration changes.</p>
+ <div class="tbl"><table><thead><tr><th style="width:118px"></th><th style="width:148px">Laptop</th><th>AWS account of its own<br><span style="font-weight:400">gwashub.com, London</span></th><th>Shared host<br><span style="font-weight:400">the Broad, us-east-1</span></th></tr></thead><tbody>
+ <tr><th>Website</th><td>Nuxt dev server</td><td>S3 and CloudFront</td><td>Served by the API, behind the existing nginx</td></tr>
+ <tr><th>API and worker</th><td>One process</td><td>ECS Fargate, behind an internal load balancer</td><td>Two systemd services on an existing EC2 host</td></tr>
+ <tr><th>Sign-in</th><td>Pick a user</td><td>Cognito with MFA</td><td>Cognito with MFA</td></tr>
+ <tr><th>Database</th><td>SQLite</td><td>PostgreSQL on RDS</td><td>Existing MySQL server</td></tr>
+ <tr><th>Files</th><td>Local folder</td><td>Three S3 buckets</td><td>Three S3 buckets</td></tr>
+ <tr><th>Jobs</th><td>Threads; steps in Docker</td><td>Batch in private subnets, through a NAT gateway</td><td>Batch in its own public subnets, with no inbound access</td></tr>
+ <tr><th>Secrets</th><td>None needed</td><td>Secrets Manager</td><td>Secrets Manager, copied to a protected file on the host at each deploy</td></tr>
+ <tr><th>Logs</th><td>Terminal, run folder</td><td>CloudWatch</td><td>Jobs in CloudWatch; API and worker in the host's journal</td></tr></tbody></table></div>
+ <h3 style="margin:12px 0 5px">Settings on AWS</h3>
+ <div class="tbl"><table><thead><tr><th style="width:196px"></th><th>dev</th><th>prod (not deployed yet)</th><th>shared host (defaults)</th></tr></thead><tbody>
+ <tr><th>Batch limit, each machine pool</th><td>32 vCPUs</td><td>128 vCPUs</td><td>64 vCPUs</td></tr>
+ <tr><th>Batch disk</th><td>200 GB</td><td>500 GB</td><td>200 GB</td></tr>
+ <tr><th>Database backups</th><td>7 days</td><td>30 days, Multi-AZ</td><td>the MySQL server's own</td></tr>
+ <tr><th>Old file versions, logs</th><td>30 days, 90 days</td><td>90 days, 365 days</td><td>30 days, 90 days</td></tr></tbody></table></div>
+</section>
+
+<section class="panel" style="left:1098px;top:712px;width:798px;height:160px;display:grid;grid-template-columns:1fr 1fr;gap:22px"><h2>Deploying</h2>
+ <div><p style="margin-bottom:6px"><code>./devtools/aws_cdk_deploy.sh dev</code></p><ol><li>Build the website and the app image</li><li>Build and push the pipeline images</li><li>CDK deploys Network, Data and App</li></ol></div>
+ <div><p style="margin-bottom:6px"><code>./devtools/shared_host_deploy.sh broad</code></p><ol><li>Build the website and pipeline images</li><li>CDK deploys the Shared stack</li><li>Copy the release to the host, migrate, switch over and check the site</li></ol></div>
+</section>
+
+<section class="panel" style="left:24px;top:900px;width:1872px;height:146px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px"><h2>Building, testing and contributing</h2>
+ <div class="card"><h3>pytest, moto</h3><p>QC steps, the runner, meta-analysis, permissions, deployment scripts, and S3 mocked by moto. The API tests can also run on PostgreSQL and MySQL.</p></div>
+ <div class="card"><h3>Local site</h3><p><code>./devtools/dev.sh --fresh</code> makes synthetic data, fills the database, uploads demo datasets and runs meta-analyses.</p></div>
+ <div class="card"><h3>Admin commands</h3><p><code>aws_admin.sh</code> or <code>shared_host_admin.sh</code>: invite people, add reference files, and move a project from one site to another.</p></div>
+ <div class="card purple"><h3>GitHub pull requests</h3><p>CONTRIBUTING.md explains how a consortium adds a step, method or image. Validation tests compare GWASHub with the original programs.</p></div>
+</section>
+<footer><span>GWASHub · in collaboration with HERMES and the Cardiovascular Disease Knowledge Portal</span><span>As of December 2026, from the main branch</span></footer>
+</body></html>

@@ -21,7 +21,7 @@ export default defineNuxtConfig({
     importTheme: { from: '~/theme.ts' },
   },
   nitro: {
-    // The posters in docs/images (prompts in docs/IMAGE_PROMPTS.md) are served as /posters/* for the About page; one
+    // The posters in docs/images (drawn from docs/posters) are served as /posters/* for the About page; one
     // copy, so regenerating a poster updates the site at the next deploy.
     publicAssets: [{ dir: fileURLToPath(new URL('../docs/images', import.meta.url)), baseURL: '/posters', maxAge: 3600 }],
     devProxy: {
