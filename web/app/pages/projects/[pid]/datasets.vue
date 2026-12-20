@@ -18,6 +18,12 @@ const filters = reactive({
 // Overview: who uploaded what and its QC status. Details: sample sizes and QC metrics (smaller type to fit).
 const view = ref<'overview' | 'details'>(route.query.view === 'details' ? 'details' : 'overview')
 watch(view, v => router.replace({ query: { ...route.query, view: v === 'details' ? 'details' : undefined } }))
+// Rows per page: 15, or what was last chosen in this browser.
+const ROWS_OPTIONS = [15, 25, 50, 100, 250]
+const ROWS_KEY = 'gwashub.datasets.rows'
+const pageRows = ref(15)
+try { const n = Number(localStorage.getItem(ROWS_KEY)); if (ROWS_OPTIONS.includes(n)) pageRows.value = n } catch { /* no storage: 15 */ }
+watch(pageRows, (n) => { try { localStorage.setItem(ROWS_KEY, String(n)) } catch { /* no storage: kept for this visit */ } })
 watch(filters, (f) => {
   const query: Record<string, string> = {}
   for (const [k, v] of Object.entries(f)) if (v) query[k] = v === true ? '1' : String(v)
@@ -194,7 +200,7 @@ watch(() => Object.keys(uploads.value).length, (now, before) => { if (now < befo
                     :disabled="!picked.some(rerunnable)" :loading="rerunning" @click="rerunPicked" />
           </div>
 
-          <DataTable v-model:selection="picked" :value="rows" data-key="id" row-hover paginator :rows="15" :class="['dt', view]" data-tour="datasets-table"
+          <DataTable v-model:selection="picked" :value="rows" data-key="id" row-hover paginator v-model:rows="pageRows" :rows-per-page-options="ROWS_OPTIONS" :class="['dt', view]" data-tour="datasets-table"
                      scrollable
                      :row-class="(d: any) => d.can_open ? 'openable' : 'locked'" sort-field="created_at" :sort-order="-1"
                      @row-click="e => open(e.data)">
