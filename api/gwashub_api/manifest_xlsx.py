@@ -29,6 +29,9 @@ FILE_COLUMNS = [
     ("n", "Sample size per variant", False), ("ncase", "Cases per variant", False), ("ncontrol", "Controls per variant", False),
     ("rsid", "rsID", False), ("info", "Imputation INFO score", False),
 ]
+# Programs whose allele columns are easy to get wrong (the upload page recognises them: colmap.py; gwashub/parse warns).
+COLUMN_NOTES = {"ea": " SAIGE: Allele2, which its effects refer to. PLINK 2: A1.",
+                "oa": " SAIGE: Allele1. PLINK 2: OMITTED, not REF (A1 is REF in some rows)."}
 
 
 def columns(project, custom, cfg, cohorts) -> list[dict]:
@@ -64,7 +67,7 @@ def columns(project, custom, cfg, cohorts) -> list[dict]:
         cols.append({"key": f"col_{key}", "group": "required" if req else "optional", "kind": "text",
                      "example": {"chr": "CHR", "pos": "BP", "ea": "A1", "oa": "A2", "effect": "BETA", "se": "SE", "eaf": "FRQ", "p": "P"}.get(key, ""),
                      "help": f"{what}: the exact header of that column in the file (case-sensitive)."
-                             + ("" if req else " Leave empty if the file has no such column.")})
+                             + ("" if req else " Leave empty if the file has no such column.") + COLUMN_NOTES.get(key, "")})
     shown, required = set(cfg["shown"]), set(cfg["required"])
     for sec in metadata_schema.sections(custom):
         group = "cohort" if sec["level"] == "cohort" else "dataset"

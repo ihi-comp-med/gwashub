@@ -95,6 +95,8 @@ async function onSelect(e: { files: File[] }) {
   finally { reading.value = false }
 }
 
+// A program the suggestion recognised (SAIGE, PLINK 2): why it chose those allele columns, or why it left one empty.
+const notesOf = (severity: string): string[] => (suggestion.value?.notes ?? []).filter((n: any) => n.severity === severity).map((n: any) => n.text)
 const standardFields = STANDARD_FIELDS
 const mapping = reactive<Record<string, string | null>>({})
 const missingColumns = computed(() => unmappedRequired(mapping))
@@ -234,7 +236,11 @@ const stepTitle = (key: string) => pl.value?.catalog.find((c: any) => c.key === 
               </StepPanel>
 
               <StepPanel v-slot="{ activateCallback }" value="4" data-tour="upload-mapping">
-                <Message severity="info" :closable="false" class="mb">We suggested a mapping from your file's header. Check it before running QC.</Message>
+                <Message severity="info" :closable="false" class="mb">
+                  We suggested a mapping from your file's header. Check it before running QC.
+                  <span v-for="n in notesOf('info')" :key="n" class="note">{{ n }}</span>
+                </Message>
+                <Message v-for="n in notesOf('warn')" :key="n" severity="warn" :closable="false" class="mb">{{ n }}</Message>
                 <div class="grid grid-2">
                   <div v-for="f in standardFields" :key="f.key" class="field">
                     <label>{{ f.label }} <span v-if="f.required" class="req">*</span></label>
@@ -316,6 +322,7 @@ const stepTitle = (key: string) => pl.value?.catalog.find((c: any) => c.key === 
 .ok { color: #15803d; }
 .req, .err { color: #c2410c; }
 .mb { margin-bottom: 16px; }
+.note { display: block; margin-top: 6px; }
 .small { font-size: 0.8rem; }
 .h3 { font-size: 1rem; margin: 8px 0; }
 .table-wrap { overflow-x: auto; }

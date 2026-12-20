@@ -15,6 +15,9 @@ narrative: >
   1) or log-odds as odds ratios (negative values), and a P column holding -log10 P. It warns when BETA, SE or P look
   rounded (few distinct values), N is above the study's total, or a genome-wide file has no variants on an autosome,
   and names alleles coded 1/2 or I/D. PLINK's chromosome 25 / XY is read as X.
+  It also warns when the allele columns look mapped wrongly: when many rows have the same allele twice (for example
+  PLINK 2's REF taken as the other allele, which is OMITTED), and when a file that looks like SAIGE or PLINK 2 output
+  has its effect allele mapped to a column other than the one its effects refer to (SAIGE: Allele2; PLINK 2: A1).
 command: [Rscript, parse.R]
 image: gwashub/base-r
 default_on_fail: block

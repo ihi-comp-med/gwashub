@@ -48,7 +48,8 @@
 #   fail   a required column not mapped or not in the file; a truncated gzip; the values contradict effect_type;
 #          the P column looks like -log10 P; fewer than min_rows rows left; more than fail_drop_fraction removed
 #   warn   more than warn_drop_fraction removed; BETA, SE or P rounded; N above the declared total; an autosome
-#          absent from a genome-wide file; a P of 0 that BETA/SE doesn't support
+#          absent from a genome-wide file; a P of 0 that BETA/SE doesn't support; more than warn_drop_fraction of rows
+#          with the same allele twice; a SAIGE or PLINK 2 file whose effect allele isn't Allele2 or A1
 #   pass   otherwise. The script always exits 0 once the log is written; the runner reports any other exit as a crash.
 #
 # -----------------------------------------------------------------------------------------------------------------
@@ -164,6 +165,27 @@ warnings <- character()  # problems that make the verdict warn
 if (any(header_line)) {
   metrics$header_lines <- sum(header_line)
   messages <- c(messages, sprintf("%s repeated header lines (were files joined together?) are removed.", format(sum(header_line), big.mark = ",")))
+}
+
+# A program whose effects refer to a known allele column, with the effect allele mapped to another column. SAIGE's BETA
+# refers to Allele2 (recognised by AF_Allele2 or AC_Allele2), so every effect would be reversed; PLINK 2's to A1 (A1 with
+# REF and ALT), by default the non-major allele, so the effects of the rows where A1 isn't the mapped column would be.
+# api/gwashub_api/colmap.py suggests the right columns on the upload page; this also catches the bulk upload's manifest,
+# a changed suggestion and older uploads. A warning, not a failure: a file edited after the program ran may keep its
+# column names and still be right.
+named <- setNames(header, gsub("[^a-z0-9]", "", tolower(header)))
+in_file <- function(...) { k <- intersect(c(...), names(named)); if (length(k)) named[[k[1]]] else NULL }
+program <- if (!is.null(in_file("allele2")) && !is.null(in_file("afallele2", "acallele2"))) {
+  list(name = "SAIGE", ea = in_file("allele2"), oa = in_file("allele1"), reversed = "every effect is reversed")
+} else if (!is.null(in_file("a1")) && !is.null(in_file("ref")) && !is.null(in_file("alt"))) {
+  list(name = "PLINK 2", ea = in_file("a1"), oa = in_file("omitted", "ax", "a2"),
+       reversed = sprintf("the effects of the rows where %s is not %s are reversed", in_file("a1"), colmap$ea))
+}
+if (!is.null(program) && colmap$ea != program$ea) {
+  fix <- sprintf("map %s as the effect allele%s", program$ea, if (is.null(program$oa)) "" else sprintf(" and %s as the other allele", program$oa))
+  warnings <- c(warnings, sprintf(paste("This file looks like %s output, whose effects refer to %s, but the effect allele is mapped to %s.",
+                                        "Unless the file was changed after %s ran, %s: %s in the dataset's Details tab, then run QC again."),
+                                  program$name, program$ea, colmap$ea, program$name, program$reversed, fix))
 }
 
 # chromosome: drop a "chr" prefix and leading zeros ("01", "chr09"), upper case, 23 -> X, 24 -> Y, and PLINK's 25 / XY
@@ -316,6 +338,14 @@ for (col in names(gwas)) gwas[!valid[[col]](get(col)), (col) := NA]
 same <- !is.na(gwas$ea) & !is.na(gwas$oa) & gwas$ea == gwas$oa  # both checked: an NA here breaks the removal reasons
 identical_alleles <- sum(same)
 gwas[same, c("ea", "oa") := NA_character_]
+# Many of them: the allele columns are mapped wrongly, most often PLINK 2's REF taken as the other allele (its A1, the
+# effect allele, is REF in some rows).
+if (identical_alleles > sp$warn_drop_fraction * rows_in) {
+  warnings <- c(warnings, sprintf(paste("%s rows (%.1f%%) have the same effect and other allele and are removed. The allele columns are",
+                                        "probably mapped wrongly (in PLINK 2 output the other allele is OMITTED, not REF): correct them",
+                                        "in the dataset's Details tab, then run QC again."),
+                                  format(identical_alleles, big.mark = ","), 100 * identical_alleles / rows_in))
+}
 
 # EAF of exactly 0 or 1 (monomorphic): no information, and harmonisation can't use them; removed
 mono <- !is.na(gwas$eaf) & (gwas$eaf == 0 | gwas$eaf == 1)

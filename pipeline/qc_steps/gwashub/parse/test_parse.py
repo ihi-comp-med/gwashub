@@ -240,3 +240,50 @@ def test_p_zero_is_checked_against_beta_se(tmp_path):
     assert not {"rs0", "rs1", "rs2", "rs3", "rs4"} & set(out["rsid"])
     removed = pd.read_csv(tmp_path / "rm" / "artifacts" / "removed_rows.tsv.gz", sep="\t", dtype=str).set_index("line")
     assert removed.loc["1", "reason"] == "P = 0 (removed by the P = 0 setting)"
+
+
+def plink2_upload(n=2000, seed=2):
+    """PLINK 2 --glm output: A1, the effect allele, is the non-major allele, so REF in some rows (here a quarter) and
+    ALT in the others; OMITTED is the other allele."""
+    rng = np.random.default_rng(seed)
+    ref = rng.choice(list("ACGT"), n)
+    alt = np.array([{"A": "G", "C": "T", "G": "A", "T": "C"}[r] for r in ref])
+    a1_is_ref = np.arange(n) % 4 == 0
+    return pd.DataFrame({"#CHROM": rng.choice(["1", "2"], n), "POS": rng.integers(1, 10**6, n), "ID": [f"rs{i}" for i in range(n)],
+                         "REF": ref, "ALT": alt, "A1": np.where(a1_is_ref, ref, alt), "OMITTED": np.where(a1_is_ref, alt, ref),
+                         "A1_FREQ": rng.uniform(0.01, 0.49, n).round(3), "OBS_CT": 1000,
+                         "BETA": rng.normal(0, 0.1, n).round(4), "SE": 0.05, "P": rng.uniform(0.001, 1, n).round(4)})
+
+
+PLINK2_MAP = {"rsid": "ID", "chr": "#CHROM", "pos": "POS", "ea": "A1", "oa": "OMITTED", "eaf": "A1_FREQ", "beta": "BETA",
+              "se": "SE", "p": "P"}
+
+
+@needs_image("gwashub/base-r")
+def test_allele_columns_mapped_wrongly(tmp_path):
+    """PLINK 2's REF taken as the other allele: the rows where A1 is REF have the same allele twice and are removed, and
+    Parse says why. An effect allele other than the one a recognised program's effects refer to (PLINK 2: A1; SAIGE:
+    Allele2) is a warning, since effects would be reversed. Mapped right, neither appears."""
+    df = plink2_upload()
+    for d in ("right", "ref", "alt", "saige", "saige_right"):
+        (tmp_path / d).mkdir()
+    log, out = run_step("parse", df, {"column_mapping": PLINK2_MAP}, tmp_path / "right")
+    assert log["verdict"] == "pass" and len(out) == len(df), log
+    log, out = run_step("parse", df, {"column_mapping": {**PLINK2_MAP, "oa": "REF"}}, tmp_path / "ref")
+    assert log["verdict"] == "warn" and len(out) == 1500 and log["metrics"]["identical_alleles"] == 500, log
+    assert any(m.startswith("500 rows (25.0%) have the same effect and other allele") and "OMITTED, not REF" in m
+               for m in log["messages"]), log["messages"]
+    assert not any("looks like PLINK 2" in m for m in log["messages"])  # A1 is the effect allele, as it should be
+    log, out = run_step("parse", df, {"column_mapping": {**PLINK2_MAP, "ea": "ALT", "oa": "REF"}}, tmp_path / "alt")
+    assert log["verdict"] == "warn" and len(out) == len(df), log
+    assert any(m.startswith("This file looks like PLINK 2 output, whose effects refer to A1, but the effect allele is mapped to ALT.")
+               and "rows where A1 is not ALT are reversed" in m and "map A1 as the effect allele and OMITTED as the other allele" in m
+               for m in log["messages"]), log["messages"]
+    saige = pd.DataFrame({"CHR": df["#CHROM"], "POS": df["POS"], "MarkerID": df["ID"], "Allele1": df["REF"], "Allele2": df["ALT"],
+                          "AC_Allele2": 100, "AF_Allele2": df["A1_FREQ"], "BETA": df["BETA"], "SE": df["SE"], "p.value": df["P"]})
+    saige_map = {"chr": "CHR", "pos": "POS", "eaf": "AF_Allele2", "beta": "BETA", "se": "SE", "p": "p.value"}
+    log, _ = run_step("parse", saige, {"column_mapping": {**saige_map, "ea": "Allele1", "oa": "Allele2"}}, tmp_path / "saige")
+    assert log["verdict"] == "warn" and any("looks like SAIGE output, whose effects refer to Allele2" in m and "every effect is reversed" in m
+                                            for m in log["messages"]), log["messages"]
+    log, _ = run_step("parse", saige, {"column_mapping": {**saige_map, "ea": "Allele2", "oa": "Allele1"}}, tmp_path / "saige_right")
+    assert log["verdict"] == "pass", log

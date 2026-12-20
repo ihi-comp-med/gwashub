@@ -75,6 +75,14 @@ whatever the pipeline. A QC run is four Batch jobs (one per change of image).
 - A step always runs in the image its `step.yaml` names. Pipelines choose steps, `on_fail` and parameters only.
 - Typed parameters (`pipeline/runner/params.py`, including `range`) drive the forms and the API's validation.
 - `step.yaml`: `description` is one sentence; `narrative` holds the longer explanation shown on the pipeline page.
+- **Column suggestions** (`colmap.py`): the upload page suggests a mapping from the file's header by synonyms, after
+  recognising two programs whose headers the synonyms would read wrongly, and says why it chose their allele columns.
+  SAIGE (an AF_Allele2 or AC_Allele2 column): its effects and frequencies refer to Allele2, so Allele2 is the effect
+  allele (in METAL's output Allele1 is). PLINK 2 (A1 with REF and ALT): its effects refer to A1, by default the
+  non-major allele, so REF in some rows and ALT in others; the other allele is OMITTED (AX in older versions), never
+  REF, and with neither it is left empty and the page says how to get it. `gwashub/parse` warns when a file recognised
+  as either has its effect allele mapped to another column (the bulk manifest gets no suggestions), and says what is
+  likely wrong when more than `warn_drop_fraction` of rows have the same allele twice.
 - **Bulk upload** (`client/gwashub_upload.py`, plan and decisions in `docs/BULK_UPLOAD_PLAN.md`): a standard-library
   Python script downloaded from the Account page; an Excel manifest (README sheet, Manifest sheet with drop-downs; read
   on the server, `manifest_xlsx.py`) names every column exactly (nothing guessed) and repeats

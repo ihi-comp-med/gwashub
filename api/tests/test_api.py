@@ -275,6 +275,81 @@ def test_column_suggestion_imputation_quality():
     assert suggest(["CHR", "POS", "imputation_quality"])["mapping"]["info"] == "imputation_quality"
 
 
+# Headers as the programs write them: SAIGE's step 2 as documented; PLINK 2 (v2.00a6, --glm cols=+a1freq) as it wrote
+# them for a quantitative and a case/control trait in 1000 Genomes.
+SAIGE_BINARY = ["CHR", "POS", "MarkerID", "Allele1", "Allele2", "AC_Allele2", "AF_Allele2", "MissingRate", "BETA", "SE",
+                "Tstat", "var", "p.value", "p.value.NA", "Is.SPA", "AF_case", "AF_ctrl", "N_case", "N_ctrl"]
+PLINK2_LINEAR = ["#CHROM", "POS", "ID", "REF", "ALT", "PROVISIONAL_REF?", "A1", "OMITTED", "A1_FREQ", "TEST", "OBS_CT",
+                 "BETA", "SE", "T_STAT", "P", "ERRCODE"]
+PLINK2_LOGISTIC = ["#CHROM", "POS", "ID", "REF", "ALT", "PROVISIONAL_REF?", "A1", "OMITTED", "A1_FREQ", "FIRTH?", "TEST",
+                   "OBS_CT", "OR", "LOG(OR)_SE", "Z_STAT", "P", "ERRCODE"]
+
+
+def test_column_suggestion_saige():
+    """SAIGE's BETA and AF_Allele2 refer to Allele2, so it is the effect allele (in METAL's output Allele1 is, and stays
+    so); the note says why."""
+    from gwashub_api.colmap import suggest
+    s = suggest(SAIGE_BINARY)
+    assert s["program"] == "SAIGE" and s["effect_type"] == "beta" and s["mapping"] == {
+        "rsid": "MarkerID", "chr": "CHR", "pos": "POS", "ea": "Allele2", "oa": "Allele1", "eaf": "AF_Allele2",
+        "beta": "BETA", "se": "SE", "p": "p.value", "ncase": "N_case", "ncontrol": "N_ctrl"}
+    assert [n["severity"] for n in s["notes"]] == ["info"] and "refer to Allele2" in s["notes"][0]["text"]
+    quantitative = [c for c in SAIGE_BINARY if c not in ("AF_case", "AF_ctrl", "N_case", "N_ctrl")] + ["N"]
+    assert suggest(quantitative)["mapping"]["n"] == "N" and suggest(quantitative)["mapping"]["ea"] == "Allele2"
+    metal = suggest(["MarkerName", "Allele1", "Allele2", "Freq1", "FreqSE", "Effect", "StdErr", "P-value", "Direction"])
+    assert metal["program"] is None and not metal["notes"]
+    assert [metal["mapping"][k] for k in ("ea", "oa", "eaf", "beta", "se")] == ["Allele1", "Allele2", "Freq1", "Effect", "StdErr"]
+
+
+def test_column_suggestion_plink2():
+    """PLINK 2's effects refer to A1, by default the non-major allele: REF in some rows, ALT in others. The other allele
+    is OMITTED (AX in older versions), never REF; with neither, none is suggested and a warning says how to get it."""
+    from gwashub_api.colmap import suggest
+    s = suggest(PLINK2_LINEAR)
+    assert s["program"] == "PLINK 2" and s["effect_type"] == "beta" and s["mapping"] == {
+        "rsid": "ID", "chr": "#CHROM", "pos": "POS", "ea": "A1", "oa": "OMITTED", "eaf": "A1_FREQ", "beta": "BETA",
+        "se": "SE", "p": "P", "n": "OBS_CT"}
+    assert [n["severity"] for n in s["notes"]] == ["info"] and "OMITTED, not REF" in s["notes"][0]["text"]
+    s = suggest(PLINK2_LOGISTIC)
+    assert s["effect_type"] == "or" and [s["mapping"][k] for k in ("ea", "oa", "beta", "se", "n")] == ["A1", "OMITTED", "OR", "LOG(OR)_SE", "OBS_CT"]
+    older = [c for c in PLINK2_LINEAR if c != "OMITTED"]
+    assert suggest([*older, "AX"])["mapping"]["oa"] == "AX"
+    s = suggest(older)
+    assert s["mapping"]["ea"] == "A1" and "oa" not in s["mapping"] and "REF" not in s["mapping"].values()
+    assert [n["severity"] for n in s["notes"]] == ["warn"] and "--glm cols=+omitted" in s["notes"][0]["text"]
+
+
+@pytest.mark.parametrize("header, alleles", [
+    (["CHROM", "GENPOS", "ID", "ALLELE0", "ALLELE1", "A1FREQ", "INFO", "N", "TEST", "BETA", "SE", "CHISQ", "LOG10P", "EXTRA"],
+     ("ALLELE1", "ALLELE0", "A1FREQ")),  # REGENIE
+    (["SNP", "CHR", "BP", "GENPOS", "ALLELE1", "ALLELE0", "A1FREQ", "F_MISS", "BETA", "SE", "P_BOLT_LMM_INF", "P_BOLT_LMM"],
+     ("ALLELE1", "ALLELE0", "A1FREQ")),  # BOLT-LMM
+    (["CHR", "SNP", "POS", "A1", "A2", "N", "AF1", "BETA", "SE", "P"], ("A1", "A2", None)),  # GCTA fastGWA
+    (["#chrom", "pos", "ref", "alt", "rsids", "nearest_genes", "pval", "mlogp", "beta", "sebeta", "af_alt"],
+     ("alt", "ref", None)),  # FinnGen
+    (["chromosome", "base_pair_location", "effect_allele", "other_allele", "beta", "standard_error",
+      "effect_allele_frequency", "p_value", "rsid", "n"], ("effect_allele", "other_allele", "effect_allele_frequency")),  # GWAS-SSF
+])
+def test_column_suggestion_other_programs_unchanged(header, alleles):
+    """Recognising SAIGE and PLINK 2 changes nothing for the other formats the paper checked."""
+    from gwashub_api.colmap import suggest
+    s = suggest(header)
+    assert s["program"] is None and not s["notes"]
+    assert tuple(s["mapping"].get(k) for k in ("ea", "oa", "eaf")) == alleles
+
+
+def test_column_suggestion_says_which_program(client):
+    """The upload page gets the note with the suggestion, to show why Allele2 is the effect allele."""
+    as_user(client, "jonas@example.org")
+    rows = ["\t".join(SAIGE_BINARY)] + ["\t".join(["1", str(1000 + i), f"rs{i}", "A", "G", "20", "0.1", "0", "0.12", "0.05",
+                                                   "2.4", "1.1", "0.016", "0.016", "FALSE", "0.11", "0.09", "100", "900"])
+                                        for i in range(3)]
+    r = client.post("/api/projects/hermes3/column-suggestion", files={"file": ("saige.txt", "\n".join(rows) + "\n")})
+    body = r.json()
+    assert r.status_code == 200 and body["program"] == "SAIGE" and body["mapping"]["ea"] == "Allele2"
+    assert body["notes"] and body["notes"][0]["severity"] == "info"
+
+
 def test_upload_runs_qc_and_enforces_dataset_permissions(client, synth_small):
     as_user(client, "jonas@example.org")
     up = upload(client, synth_small, synth_small["manifest"][0])
