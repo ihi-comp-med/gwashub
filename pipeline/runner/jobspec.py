@@ -30,6 +30,7 @@ import uuid
 from pipeline.runner import executor
 from pipeline.runner.catalog import QC_STEPS_DIR, load_steps
 from pipeline.runner.pipeline import entries_from_dicts, plan_groups, resolve
+from pipeline.runner.version import source_commit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # Not published: the working copy (same as gwas_qc.tsv), per-step links to reference files, and the
@@ -386,7 +387,7 @@ def _run_method(method, inputs, params, common, local_out, resources=None, tail=
             json.dump(obj, f, indent=2)
     log = os.path.join(local_out, "log.json")
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([META_ANALYSIS_DIR, QC_STEPS_DIR]),
-           "MPLCONFIGDIR": os.environ.get("MPLCONFIGDIR", "/tmp/gwashub-mpl")}
+           "MPLCONFIGDIR": os.environ.get("MPLCONFIGDIR", "/tmp/gwashub-mpl"), "GWASHUB_COMMIT": source_commit() or ""}
     args = ["--inputs", os.path.join(local_out, "inputs.json"), "--params", os.path.join(local_out, "params.json"),
             "--out", local_out, "--log", log]
     if step_runner() == "docker":  # locally, in the method's image (GWAMA and METAL live there)
@@ -460,6 +461,7 @@ def run_meta(spec, workdir):
                 fetch(loc, os.path.join(res_dir, rkey))
         result = run_method(methods[key], inputs, spec.get("params") or {}, spec.get("common") or {}, local_out, res_dir,
                             progress=_join(output, "progress.json"))
+    result["source_commit"] = source_commit()
     if spec.get("images"):
         result["images"] = spec["images"]
     with open(os.path.join(local_out, "result.json"), "w") as f:

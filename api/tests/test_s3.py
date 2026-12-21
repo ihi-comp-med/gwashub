@@ -87,7 +87,7 @@ def test_qc_job_through_s3(s3, synth_small, tmp_path):
     assert f"qc/7/{result['outputs']['qc_report']}" in keys
 
 
-def test_qc_in_groups_matches_one_job(s3, synth_small, tmp_path):
+def test_qc_in_groups_matches_one_job(s3, synth_small, tmp_path, monkeypatch):
     """Batch runs one job per image group; split the default pipeline in three and check the
     hand-over gives the same result as a single job, also when a group's job is a second attempt."""
     from pipeline.runner.aws import batch_entry
@@ -106,10 +106,13 @@ def test_qc_in_groups_matches_one_job(s3, synth_small, tmp_path):
     split = {**base, "output": "s3://gh-res/qc/21", "images": {"gwashub/base": "test-digest"},
              "groups": [{"image": "gwashub/base", "steps": [0, 1, 2]}, {"image": "gwashub/base", "steps": list(range(3, n - 1))},
                         {"image": "gwashub/base", "steps": [n - 1]}]}
+    monkeypatch.setenv("GWASHUB_COMMIT", "abc1")  # what the images carry
     for spec in (one, split):
         s3.put_object(Bucket="gh-res", Key=spec["output"][len("s3://gh-res/"):] + "/spec.json", Body=json.dumps(spec).encode())
     batch_entry.main(["s3://gh-res/qc/20/spec.json"])
     for g in range(3):
+        if g == 2:  # the site was updated before the run's last job started: both commits are recorded
+            monkeypatch.setenv("GWASHUB_COMMIT", "abc2")
         if g != 1:
             batch_entry.main(["s3://gh-res/qc/21/spec.json", "--group", str(g)])
         else:
@@ -144,6 +147,7 @@ def test_qc_in_groups_matches_one_job(s3, synth_small, tmp_path):
     a = json.loads(s3.get_object(Bucket="gh-res", Key="qc/20/result.json")["Body"].read())
     b = json.loads(s3.get_object(Bucket="gh-res", Key="qc/21/result.json")["Body"].read())
     assert b["images"] == {"gwashub/base": "test-digest"}
+    assert a["source_commit"] == "abc1" and b["source_commit"] == "abc1, abc2"
     assert [(s["key"], s["state"], s.get("rows_after")) for s in a["steps"]] == [(s["key"], s["state"], s.get("rows_after")) for s in b["steps"]]
     assert a["overall_verdict"] == b["overall_verdict"] and a["outputs"]["rows"] == b["outputs"]["rows"]
     qc_a = s3.get_object(Bucket="gh-res", Key="qc/20/gwas_qc.tsv")["Body"].read()

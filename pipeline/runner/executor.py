@@ -27,6 +27,8 @@ import tempfile
 import time
 import uuid
 
+from pipeline.runner.version import source_commit
+
 ORDER = {"pass": 0, "warn": 1, "fail": 2}
 CONTAINER_PIPELINE = "/app/pipeline"  # where images keep pipeline/ (pipeline/images/*/Dockerfile)
 
@@ -188,6 +190,11 @@ def start_run(input_path, out_dir, run_params=None):
 
 def run_steps(resolved, state, run_params, resource_dir, out_dir, indexes=None, on_step=None):
     """Run the steps with these indexes (default: all) on <out_dir>/working.tsv, updating state."""
+    # One commit, unless the site was updated between a run's Batch jobs: then each, in order.
+    commit = source_commit()
+    commits = state.setdefault("source_commits", [])
+    if commit and commit not in commits:
+        commits.append(commit)
     out_dir, resource_dir = os.path.abspath(out_dir), os.path.abspath(resource_dir)
     working = os.path.join(out_dir, "working.tsv")
     logs_path = os.path.join(out_dir, "step_logs.jsonl")
@@ -239,6 +246,7 @@ def run_steps(resolved, state, run_params, resource_dir, out_dir, indexes=None, 
                 "GWASHUB_ARTIFACT_DIR": step_dir,
                 "GWASHUB_STEP_LOGS": logs_path,
                 "GWASHUB_RUN_DIR": out_dir,
+                "GWASHUB_COMMIT": ", ".join(commits),
                 "PYTHONPATH": os.pathsep.join([*entry.step.pythonpath, env.get("PYTHONPATH", "")]),
                 "MPLCONFIGDIR": os.environ.get("MPLCONFIGDIR") or os.path.join(tempfile.gettempdir(), "gwashub-mpl"),
                 "PYTHONUNBUFFERED": "1",  # output reaches output.txt as it is printed (the running step's tail)
@@ -325,6 +333,7 @@ def finish_run(state, out_dir):
         "overall_verdict": overall,
         "stop_reason": state["stop_reason"],
         "duration": round(state["elapsed"], 2),
+        "source_commit": ", ".join(state.get("source_commits") or []) or None,
         "steps": results,
         "outputs": {"gwas_qc": "gwas_qc.tsv", "qc_report": report, "rows": _count_rows(final)},
         "profile": {"input": state.get("profile_input"), "output": None},

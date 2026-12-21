@@ -76,6 +76,8 @@ export const SEXES = ['Combined', 'Female', 'Male'] as const
 
 export const fmtNum = (v: unknown) => typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString() : (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(2) : v.toLocaleString(undefined, { maximumFractionDigits: 4 }))) : String(v ?? '–')
 export const fmtDate = (s?: string | null) => s ? new Date(s).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '–'
+/** The source commit a run recorded, shortened; "-modified" means files differed from it (local development). */
+export const fmtCommit = (s?: string | null) => !s ? 'not recorded' : s.split(', ').map(c => c.slice(0, 8) + (c.endsWith('-modified') ? ' with local changes' : '')).join(', ')
 export const fmtSize = (b?: number) => !b ? '–' : b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`
 export const fmtP = (p?: number | null) => p == null ? '–' : p < 1e-3 ? p.toExponential(1) : p.toFixed(3)
 export const initials = (n: string) => n.split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase()

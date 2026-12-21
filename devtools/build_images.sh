@@ -9,13 +9,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p local/logs
 ALL=$(.venv/bin/python -c "from pipeline.runner.catalog import build_order, load_images; i = load_images(); print(' '.join(f'{r}={i[r][\"platform\"]}' for r in build_order(i)))")
+COMMIT=$(.venv/bin/python -m pipeline.runner.version)
 for LINE in $ALL; do
   REF=${LINE%%=*}; PLATFORM=${LINE#*=}
   if [ $# -gt 0 ] && [[ ! " $* " == *" $REF "* ]]; then continue; fi
   if [ -n "${ONLY_PLATFORM:-}" ] && [ "$ONLY_PLATFORM" != "$PLATFORM" ]; then continue; fi
   LOG="local/logs/build_${REF//\//_}.log"
   echo "== $REF ($PLATFORM)"
-  if ! docker build --platform "$PLATFORM" -f "pipeline/images/$REF/Dockerfile" -t "$REF" . >"$LOG" 2>&1; then
+  if ! docker build --platform "$PLATFORM" --build-arg GWASHUB_COMMIT="$COMMIT" -f "pipeline/images/$REF/Dockerfile" -t "$REF" . >"$LOG" 2>&1; then
     tail -30 "$LOG"
     echo "Building $REF failed; full log in $LOG" >&2
     exit 1

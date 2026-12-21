@@ -49,3 +49,6 @@ WORKDIR /app
 COPY pipeline/ pipeline/
 ENV PYTHONPATH=/app:/app/pipeline/qc_steps MPLCONFIGDIR=/tmp/mpl HOME=/tmp
 USER gwashub
+# The commit pipeline/ was copied from, recorded with every run (pipeline/runner/version.py). Last, so it rebuilds nothing.
+ARG GWASHUB_COMMIT=
+ENV GWASHUB_COMMIT=$GWASHUB_COMMIT

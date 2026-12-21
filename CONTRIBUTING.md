@@ -143,9 +143,9 @@ USER gwashub
 ```
 
 Images are built for ARM64 (AWS Graviton) and pinned by digest at deploy time; each run records the
-image digests it used. Software with no ARM64 build can use an x86-64 image instead: add `platform: linux/amd64` to
-`image.yaml` (as `gwashub/vcf` and `gwashub/ldsc` do; their Dockerfiles repeat `gwashub/base` because that image is
-ARM64). Those jobs run on a separate x86-64 compute environment. Consecutive steps that share an image run together as one job; each change of
+image digests and source commit it used. Software with no ARM64 build can use an x86-64 image instead: add `platform: linux/amd64` to
+`image.yaml` (as `gwashub/vcf` and `gwashub/ldsc` do; their Dockerfiles repeat `gwashub/base`, including the last lines that
+keep the source commit, because that image is ARM64). Those jobs run on a separate x86-64 compute environment. Consecutive steps that share an image run together as one job; each change of
 image starts another job, which adds a few minutes to a run.
 
 ## 5. The pull request

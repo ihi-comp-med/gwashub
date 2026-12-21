@@ -356,6 +356,7 @@ def test_upload_runs_qc_and_enforces_dataset_permissions(client, synth_small):
     d = client.get(f"/api/datasets/{up['id']}").json()
     assert d["status"] in ("passed", "review") and d["run"]["status"] == "completed", d["run"]
     assert [s["state"] for s in d["run"]["steps"]].count("skipped") == 0
+    assert re.match("[0-9a-f]{40}", d["run"]["source_commit"]) and d["runs"][-1]["source_commit"] == d["run"]["source_commit"]
     assert client.get(f"/api/datasets/{up['id']}/files/qc").status_code == 200
     assert client.get(f"/api/datasets/{up['id']}/files/report").text.startswith("<!doctype html>")
     plots = next(s["dir"] for s in d["run"]["steps"] if s["key"] == "gwashub/plots")
@@ -853,7 +854,8 @@ def test_meta_analysis(client, synth_small):
     assert client.get(f"/api/meta/{ma['id']}/files/inputs.json").status_code == 404
     ds_tsv = client.get(f"/api/meta/{ma['id']}/files/datasets.tsv")
     assert ds_tsv.status_code == 200 and ds_tsv.text.startswith("position\tdataset_id")
-    assert "Effect allele" in client.get(f"/api/meta/{ma['id']}/files/README.txt").text
+    readme = client.get(f"/api/meta/{ma['id']}/files/README.txt").text
+    assert "Effect allele" in readme and re.match("[0-9a-f]{40}", ma["source_commit"]) and ma["source_commit"] in readme
 
     as_user(client, "jonas@example.org")
     view = client.get(f"/api/meta/{ma['id']}")

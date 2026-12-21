@@ -212,6 +212,7 @@ def write_readme(res, specs, a, opts, out, how):
     lines += [f"{c:<12} {RESULT_HELP.get(c, '')}" for c in header]
     lines += ["", "Columns of datasets.tsv", "-----------------------"]
     lines += [f"{c:<24} {h}" for c, h in DATASET_COLUMNS if h]
+    lines += ["", f"GWASHub source commit: {os.environ.get('GWASHUB_COMMIT') or 'not recorded'}"]
     lines += ["", "Datasets (position: dataset)", "----------------------------"]
     lines += [f"{i:>3}: {s['label']}" for i, s in enumerate(specs, 1)]
     with open(os.path.join(out, "README.txt"), "w") as f:

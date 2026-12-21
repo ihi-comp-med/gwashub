@@ -45,7 +45,8 @@ liftover; x86-64), `gwashub/ldsc` (the authors' LDSC, Python 2.7; x86-64), and `
 (the meta-analysis programs, compiled from pinned, checksummed releases); consortium images build `FROM` them. A
 meta-analysis runs as one Batch job in its method's image (`analysis.yaml`). The deploy script builds each image for
 the platform in its `image.yaml` (arm64 unless it says `linux/amd64`), and each pipeline image gets its own Batch job
-definition pinned by digest, on the queue for its platform. Each run's `result.json` records the image digests it used.
+definition pinned by digest, on the queue for its platform. Each run's `result.json` records the image digests and the source commit it used
+(`-modified` is added when you deploy with uncommitted changes in `pipeline/`).
 ECR keeps the 5 newest images per repository and drops untagged ones after a day (lifecycle policy, set by the
 deploy script); an older image a past run used can be rebuilt from git at that commit.
 

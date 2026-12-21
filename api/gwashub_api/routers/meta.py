@@ -162,6 +162,7 @@ def meta_view(db, ma: MetaAnalysis, detail=False):
          "common_params": COMMON_PARAMS,
          "created_by": db.get(User, ma.created_by).name, "created_at": ma.created_at,
          "finished_at": ma.finished_at, "error": ma.error, "lambda_gc": ma.lambda_gc, "location": ma.run_dir,
+         "source_commit": (ma.result or {}).get("source_commit"),
          "batch_note": jobs.batch_note(ma.batch_state) if ma.status in ("queued", "running") else None,
          "live": jobs.live_meta(ma),
          "has_output": ma.status in ("completed", "failed") and bool(ma.run_dir) and storage.exists(storage.join(ma.run_dir, "method_output.txt")),

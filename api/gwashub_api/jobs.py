@@ -319,9 +319,10 @@ def apply_qc_result(db, run: QCRun, result: dict):
 
 def apply_meta_result(db, ma: MetaAnalysis, result: dict):
     if result.get("status") != "completed":
+        ma.result = {"source_commit": result.get("source_commit")}
         ma.status, ma.error, ma.finished_at = "failed", (result.get("error") or "Meta-analysis failed")[-3000:], now()
     else:
-        ma.result = {"summary": result["summary"], "log": result["log"]}
+        ma.result = {"summary": result["summary"], "log": result["log"], "source_commit": result.get("source_commit")}
         ma.lambda_gc = result["summary"].get("lambda_gc")
         ma.status, ma.finished_at = "completed", now()
     db.commit()

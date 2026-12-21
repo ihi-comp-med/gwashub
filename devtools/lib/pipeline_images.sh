@@ -18,7 +18,8 @@ ensure_repo() {
 # push_pipeline_images <registry> <tag>: build and push every pipeline image (pipeline/images/<owner>/<image>) that isn't
 # in ECR at <tag> yet, and set PIPELINE_IMAGES to the JSON the CDK app takes (-c pipeline_images=...).
 push_pipeline_images() {
-  local REGISTRY=$1 TAG=$2 LINE REF PLATFORM IREPO DIGEST
+  local REGISTRY=$1 TAG=$2 LINE REF PLATFORM IREPO DIGEST COMMIT
+  COMMIT=$(.venv/bin/python -m pipeline.runner.version)  # kept in the images and recorded with every run
   PIPELINE_IMAGES="{"
   for LINE in $(.venv/bin/python -c "from pipeline.runner.catalog import build_order, load_images; i = load_images(); print(' '.join(f'{r}={i[r][\"platform\"]}' for r in build_order(i)))"); do
     REF=${LINE%%=*}; PLATFORM=${LINE#*=}
@@ -26,7 +27,7 @@ push_pipeline_images() {
     ensure_repo "$IREPO"
     # Tagged locally as <owner>/<image> too, so images built FROM gwashub/base find it.
     if ! aws ecr describe-images --repository-name "$IREPO" --image-ids imageTag="$TAG" >/dev/null 2>&1; then
-      docker build -q --platform "$PLATFORM" -f "pipeline/images/$REF/Dockerfile" -t "$REF" -t "$REGISTRY/$IREPO:$TAG" . >/dev/null
+      docker build -q --platform "$PLATFORM" --build-arg GWASHUB_COMMIT="$COMMIT" -f "pipeline/images/$REF/Dockerfile" -t "$REF" -t "$REGISTRY/$IREPO:$TAG" . >/dev/null
       docker push -q "$REGISTRY/$IREPO:$TAG" >/dev/null
       docker rmi "$REGISTRY/$IREPO:$TAG" >/dev/null  # in ECR now; the local <owner>/<image> tag stays (images build FROM it)
     fi

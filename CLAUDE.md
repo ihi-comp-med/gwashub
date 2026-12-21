@@ -84,7 +84,7 @@ copyright notice for any code ported from them). Useful there: liftover worker
   status). Nothing guessed; duplicates refused; the script sends nothing unless the whole manifest passes.
 - **Practice project** (`practice.py`): created at start-up, every user a reviewer, for the guided tours in the Help menu.
 - **Reproducibility:** pipeline versions pin resource versions; each run records the pipeline version
-  and the image digests it used.
+  the source commit (`pipeline/runner/version.py`; baked into images) and the image digests it used.
 
 ## Working rules
 

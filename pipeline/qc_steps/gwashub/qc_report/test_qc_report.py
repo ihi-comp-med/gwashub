@@ -13,9 +13,10 @@ def test_report_rolls_up_step_logs(tmp_path):
          "artifacts": [{"type": "table", "path": "removed_rows.tsv.gz", "label": "Removed rows", "rows": 1234}]},
     ]))
     log, _ = run_step("qc_report", pd.DataFrame({"a": [1]}), {"cohort": "Test"}, tmp_path,
-                      env={"GWASHUB_STEP_LOGS": str(logs)})
+                      env={"GWASHUB_STEP_LOGS": str(logs), "GWASHUB_COMMIT": "abc123"})
     html = (tmp_path / "artifacts" / "qc_report.html").read_text()
     assert log["metrics"]["steps_reported"] == 2
+    assert "abc123" in html
     assert "filter" in html and "&lt;stuff&gt;" in html and "Overall verdict" in html and ">warn<" in html
     assert "5.12%" in html and "removed_rows.tsv.gz" in html and "1,234 rows" in html  # artifacts listed, not embedded
 

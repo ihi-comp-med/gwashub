@@ -165,6 +165,10 @@ const num = (x: any, d = 4) => x === '' || x == null || Number.isNaN(Number(x)) 
               <h5>Post-processing</h5>
               <dl><template v-for="r in postRows" :key="r.key"><dt>{{ r.label }}</dt><dd :class="{ changed: r.changed }">{{ r.value }}</dd></template></dl>
             </section>
+            <section v-if="ma.finished_at">
+              <h5>Software</h5>
+              <dl><dt>Source commit</dt><dd class="mono" :title="ma.source_commit ?? undefined">{{ fmtCommit(ma.source_commit) }}</dd></dl>
+            </section>
           </div>
         </div>
 

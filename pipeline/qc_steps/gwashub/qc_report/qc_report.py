@@ -20,6 +20,7 @@ Inputs
   Environment   GWASHUB_STEP_LOGS: the step logs so far, one JSON object per line, each with the runner's _dir (the
                 step's folder in the run) and _rows ([rows before, rows after]). GWASHUB_RUN_DIR: the run folder
                 (profile_input.json and each step's images). GWASHUB_ARTIFACT_DIR: where the report goes.
+                GWASHUB_COMMIT: the source commit the run used, shown at the top.
 
 Outputs
   --input       Unchanged.
@@ -149,6 +150,7 @@ ul{{margin:0;padding-left:18px}}.step{{margin:0 0 18px}}.step h3{{margin:0 0 4px
 .muted{{color:#5b6b77}}figure{{display:inline-block;margin:12px}}img{{max-width:100%;border:1px solid #e3e8ec}}</style></head>
 <body><h1>QC report</h1><p>{study}</p>
 <p>Overall verdict: <span class='v' style='background:{COLORS[overall]}'>{overall}</span></p>
+<p class='muted'>GWASHub source commit: <span class='mono'>{html.escape(os.environ.get("GWASHUB_COMMIT") or "not recorded")}</span></p>
 <h2>Steps</h2>{''.join(rows)}{rows_table(logs)}{profile_table(*profiles)}<h2>Plots</h2>{''.join(images) or '<p>No plots.</p>'}</body></html>"""
 
 

@@ -636,6 +636,7 @@ const showVal = (v: any) => v === null || v === undefined || v === '' ? '(empty)
                   <ul class="hist">
                     <li v-for="r in [...d.runs].reverse()" :key="r.id" class="small">
                       Run {{ r.id }} · pipeline v{{ r.pipeline_version }} · {{ r.status }}<span v-if="r.overall_verdict"> ({{ r.overall_verdict }})</span> · {{ fmtDate(r.finished_at) }}
+                      <div v-if="r.finished_at" class="muted">source commit <span class="mono" :title="r.source_commit ?? undefined">{{ fmtCommit(r.source_commit) }}</span></div>
                     </li>
                   </ul>
                   <template v-if="d.edits.length">

@@ -74,6 +74,7 @@ def run_view(run: QCRun):
     steps = (run.result or {}).get("steps") or jobs.annotate_steps(run, jobs.live_progress(run) or run.progress or [])
     return {"id": run.id, "status": run.status, "overall_verdict": run.overall_verdict, "error": run.error,
             "pipeline_version": run.pipeline_version.version, "started_at": run.started_at, "finished_at": run.finished_at,
+            "source_commit": (run.result or {}).get("source_commit"),
             "stop_reason": (run.result or {}).get("stop_reason"), "rows_out": ((run.result or {}).get("outputs") or {}).get("rows"),
             "steps": steps, "profile": (run.result or {}).get("profile"), "location": run.run_dir}
 
@@ -461,7 +462,8 @@ def get_dataset(dataset_id: int, user: User = Depends(current_user), db: Session
             "uploaded_with_token": token_label(db, ds.uploaded_with_token),
             "upload_location": storage.parent(ds.storage_path) if ds.storage_path else None,
             "run": run and run_view(run), "runs": [{"id": r.id, "status": r.status, "overall_verdict": r.overall_verdict,
-                                                    "pipeline_version": r.pipeline_version.version, "finished_at": r.finished_at} for r in ds.runs]}
+                                                    "pipeline_version": r.pipeline_version.version, "finished_at": r.finished_at,
+                                                    "source_commit": (r.result or {}).get("source_commit")} for r in ds.runs]}
 
 
 def send_file(loc: str, filename: str | None = None, media_type: str | None = None, inline: bool = False):

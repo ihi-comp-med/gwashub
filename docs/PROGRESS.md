@@ -105,7 +105,7 @@ whatever the pipeline. A QC run is four Batch jobs (one per change of image).
   corrected file replaces the old one (deleted; the website warns this can't be undone), clears the review and starts
   QC. On AWS the uploads bucket is versioned, so a replaced file stays recoverable by an administrator until the
   lifecycle rule expires it.
-- Reproducibility: pipeline versions pin resource versions; runs record the pipeline version and image digests.
+- Reproducibility: pipeline versions pin resource versions; runs record the pipeline version, source commit and image digests.
 
 **Pipelines**
 - A project has several named pipelines, each versioned, one the default. A dataset follows the default unless a
