@@ -1,6 +1,6 @@
 # gwashub/metal: gwashub/base plus METAL 2020-05-05 (Willer, Li & Abecasis 2010; statgen/METAL), for the
 # gwashub/metal meta-analysis method. The source is pinned by checksum.
-FROM python:3.12-slim AS build
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends g++ make cmake zlib1g-dev curl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN curl -fsSL -o metal.tar.gz https://github.com/statgen/METAL/archive/refs/tags/2020-05-05.tar.gz \

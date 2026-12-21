@@ -138,9 +138,16 @@ which contain the GWASHub runner, and install only what your step needs:
 ```dockerfile
 FROM gwashub/base-r
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends r-cran-ggplot2 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends r-cran-ggplot2=<version> && rm -rf /var/lib/apt/lists/*
 USER gwashub
 ```
+
+Fix the version of everything you install (`apt-cache policy <package>` in the image shows an R package's), so that an
+image rebuilt later gives the same results. GWASHub's own images do this: Python packages in
+`pipeline/images/gwashub/base/requirements.txt`, R packages in `gwashub/base-r`'s Dockerfile, the base images by digest, and
+programs by release and checksum. To update them: change the versions, rebuild (`./devtools/build_images.sh`), run all
+the tests, and repeat the comparisons in `docs/VALIDATION_PLAN.md` before the next release. If a build stops because
+Debian has replaced an R package, look up the new one the same way.
 
 Images are built for ARM64 (AWS Graviton) and pinned by digest at deploy time; each run records the
 image digests and source commit it used. Software with no ARM64 build can use an x86-64 image instead: add `platform: linux/amd64` to

@@ -4,7 +4,7 @@
 # and the GWASHub runner with every step in pipeline/qc_steps. QC jobs on AWS Batch run in this image (or one built
 # FROM it). Build from the repo root (devtools/aws_cdk_deploy.sh builds every image in pipeline/images):
 #   docker build -f pipeline/images/gwashub/base/Dockerfile -t gwashub/base .
-FROM python:3.12-slim AS plink2
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS plink2
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential zlib1g-dev libopenblas-dev liblapack-dev \
         liblapacke-dev curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -15,7 +15,7 @@ RUN curl -fsSL -o plink-ng.tar.gz https://github.com/chrchang/plink-ng/archive/r
     && tar xzf plink-ng.tar.gz && cd plink-ng-2.0.0-a.7.11/2.0/build_dynamic && make -j"$(nproc)" \
     && cp plink2 /usr/local/bin/plink2 && /usr/local/bin/plink2 --version
 
-FROM python:3.12-slim AS bcftools
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS bcftools
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential curl ca-certificates bzip2 \
         zlib1g-dev libbz2-dev liblzma-dev libcurl4-openssl-dev libdeflate-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -25,7 +25,7 @@ RUN curl -fsSL -o bcftools.tar.bz2 https://github.com/samtools/bcftools/releases
     && tar xjf bcftools.tar.bz2 && cd bcftools-1.22 && ./configure --prefix=/opt/bcftools && make -j"$(nproc)" && make install \
     && cd htslib-1.22 && make install prefix=/opt/bcftools
 
-FROM python:3.12-slim
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 RUN apt-get update && apt-get install -y --no-install-recommends git libopenblas0-pthread liblapacke zstd \
         zlib1g libbz2-1.0 liblzma5 libcurl4 libdeflate0 \
     && rm -rf /var/lib/apt/lists/* \

@@ -7,7 +7,7 @@
 # It doesn't build FROM gwashub/base because that image is ARM64; the first stage below repeats it.
 #   docker build --platform linux/amd64 -f pipeline/images/gwashub/vcf/Dockerfile -t gwashub/vcf .
 
-FROM python:3.12-slim AS bcftools
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS bcftools
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential curl ca-certificates bzip2 \
         zlib1g-dev libbz2-dev liblzma-dev libcurl4-openssl-dev libdeflate-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -21,7 +21,7 @@ RUN curl -fsSL -o bcftools.tar.bz2 https://github.com/samtools/bcftools/releases
     && cd bcftools-1.22 && ./configure --prefix=/opt/bcftools && make -j"$(nproc)" && make install \
     && cd htslib-1.22 && make install prefix=/opt/bcftools
 
-FROM mambaorg/micromamba:2.0.5 AS gwas2vcf
+FROM mambaorg/micromamba:2.0.5@sha256:8d0d4cad074afe3ac93b58dce88bd2659153d3fa6de3a6968f501710e8d3c832 AS gwas2vcf
 USER root
 COPY pipeline/images/gwashub/vcf/gwas2vcf-env.yaml /tmp/env.yaml
 RUN micromamba create -y -p /opt/gwas2vcf -f /tmp/env.yaml && micromamba clean -afy
@@ -35,7 +35,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libcrypt-dev &&
 RUN CPATH=/tmp/crypt-include micromamba run -p /opt/gwas2vcf pip install --no-cache-dir --no-build-isolation /tmp/vgraph.tar.gz \
     && /opt/gwas2vcf/bin/python -c "import pysam, vgraph, marshmallow, Bio, numpy; print('gwas2vcf env ok')"
 
-FROM python:3.12-slim
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 RUN apt-get update && apt-get install -y --no-install-recommends git zlib1g libbz2-1.0 liblzma5 libcurl4 libdeflate0 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 1000 gwashub

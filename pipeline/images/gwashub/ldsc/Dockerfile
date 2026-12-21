@@ -5,7 +5,7 @@
 # It doesn't build FROM gwashub/base because that image is ARM64; the last stage repeats it.
 #   docker build --platform linux/amd64 -f pipeline/images/gwashub/ldsc/Dockerfile -t gwashub/ldsc .
 
-FROM mambaorg/micromamba:2.0.5 AS ldsc
+FROM mambaorg/micromamba:2.0.5@sha256:8d0d4cad074afe3ac93b58dce88bd2659153d3fa6de3a6968f501710e8d3c832 AS ldsc
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && rm -rf /var/lib/apt/lists/*
 RUN micromamba create -y -p /opt/ldsc -c conda-forge python=2.7 pip && micromamba clean -afy \
@@ -15,7 +15,7 @@ ADD --checksum=sha256:4546d804f89729168f6d1e1dd2c72d3e58a209c9fe2ee8765e271103d1
 RUN mkdir -p /opt/ldsc-src && tar xzf /tmp/ldsc.tar.gz -C /opt/ldsc-src --strip-components=1 \
     && cd /opt/ldsc-src && /opt/ldsc/bin/python ldsc.py -h >/dev/null && /opt/ldsc/bin/python munge_sumstats.py -h >/dev/null
 
-FROM python:3.12-slim
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 RUN apt-get update && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 1000 gwashub

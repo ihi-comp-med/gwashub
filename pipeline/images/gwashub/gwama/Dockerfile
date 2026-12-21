@@ -1,6 +1,6 @@
 # gwashub/gwama: gwashub/base plus GWAMA v2.2.2 (Mägi & Morris 2010, Estonian Genome Centre), for the
 # gwashub/gwama meta-analysis method. The source is pinned by checksum.
-FROM python:3.12-slim AS build
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends g++ make unzip curl ca-certificates zlib1g-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN curl -fsSL -o gwama.zip https://www.geenivaramu.ee/tools/GWAMA_v2.2.2.zip \
