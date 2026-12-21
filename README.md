@@ -112,3 +112,8 @@ with a `reason` column).
 It may rewrite `--input` in place, keeping the GWASHub format (`chr pos ea oa beta se p eaf` + optional
 `n ncase ncontrol rsid info`); only the first step, `gwashub/parse`, reads the upload as received. Extra files go in `$GWASHUB_ARTIFACT_DIR`; other optional context:
 `GWASHUB_STEP_LOGS`, `GWASHUB_RUN_DIR`. Exit 0 = it ran; non-zero = crashed. See `CONTRIBUTING.md`.
+
+## Licence
+
+BSD-3-Clause: see `LICENSE`. The modified copy of gwas2vcf in `pipeline/qc_steps/gwashub/harmonise_liftover/gwas2vcf/`
+keeps its own MIT licence. The programs installed in the images (such as LDSC, GPL-3) keep theirs.
