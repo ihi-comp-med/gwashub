@@ -16,7 +16,7 @@ Notes for whoever maintains this
   effect alleles already agree, and marker_id's sorted alleles are only a safeguard for methods' own orientation.
   An A/T or C/G SNP that a cohort reported on the other strand is not caught here (see harmonise_liftover's notes).
 - load_study's sample size fallback, used only when a file has no N at all, is the study total (n_total, or cases +
-  controls). It is not an effective N; methods that weight by N should know that.
+  controls). It is not an effective N; a method that weights by N should use effective_n.
 """
 import argparse
 import json
@@ -33,7 +33,7 @@ from _lib.plotting import lambda_gc
 # Numbers in the tables GWASHub writes: 15 significant digits, so nothing the methods print (GWAMA: 6 decimals, METAL:
 # EFFECT_PRINT_PRECISION) is lost; validation/01_gwama_default compares the results with GWAMA run by hand.
 FLOAT_FORMAT = "%.15g"
-RESULT_COLUMNS = ["chr", "pos", "rsid", "ea", "oa", "beta", "se", "z", "p", "n_studies", "n", "eaf", "q", "het_p", "i2",
+RESULT_COLUMNS = ["chr", "pos", "rsid", "ea", "oa", "beta", "se", "z", "p", "n_studies", "n", "n_eff", "eaf", "q", "het_p", "i2",
                   "direction"]
 
 
@@ -75,6 +75,22 @@ def load_study(spec, maf_min=0.0):
         df["n"] = spec.get("n_total") or (spec.get("n_cases") or 0) + (spec.get("n_controls") or 0)
     info["variants_used"] = len(df)
     return df.reset_index(drop=True), info
+
+
+def effective_n(df, spec):
+    """Effective sample size per variant of a case/control dataset: 4 / (1/cases + 1/controls), so that an unbalanced
+    study counts for what its data are worth. A quantitative trait, or a dataset without case and control counts, keeps N.
+    From the counts, not by rescaling N, which may already be an effective N. Where the counts are the study's (the same
+    for every variant) but N varies, each variant gets the share of the dataset's largest N that it has."""
+    if spec.get("trait_type") == "quantitative":
+        return df["n"]
+    cases, controls = (pd.to_numeric(df[col], errors="coerce").fillna(spec.get(key) or np.nan) if col in df
+                       else pd.Series(spec.get(key) or np.nan, index=df.index, dtype=float)
+                       for col, key in (("ncase", "n_cases"), ("ncontrol", "n_controls")))
+    neff = 4 / (1 / cases + 1 / controls)
+    if cases.nunique() <= 1 and controls.nunique() <= 1:
+        neff = neff * (df["n"] / df["n"].max()).fillna(1)
+    return neff.where(neff > 0, df["n"])
 
 
 def marker_id(df):

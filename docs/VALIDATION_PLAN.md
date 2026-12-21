@@ -120,7 +120,7 @@ programs agree with each other where they should.
 
 **Site runs (three meta-analyses):**
 1. METAL, scheme `stderr`, defaults.
-2. METAL, scheme `samplesize`, with sample-overlap correction on (Z cut-off 1), minimum weight 10,000, min/max EAF on,
+2. METAL, scheme `samplesize`, weighted by total N (`weight: total_n`), with sample-overlap correction on (Z cut-off 1), minimum weight 10,000, min/max EAF on,
    precision 8.
 3. (Already from test 1) GWAMA fixed effects.
 

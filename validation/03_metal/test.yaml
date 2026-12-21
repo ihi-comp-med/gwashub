@@ -13,10 +13,10 @@ runs:
     site_params: {scheme: stderr, min_studies: 2, maf_min: 0, genomic_control: false, overlap: false, zcutoff: 1,
                   min_weight: 1, minmax_freq: false, precision: 8}
   samplesize_plain:            # sample-size scheme, defaults: for the cross-scheme check against stderr
-    site_params: {scheme: samplesize, min_studies: 2, maf_min: 0, genomic_control: false, overlap: false, zcutoff: 1,
+    site_params: {scheme: samplesize, weight: total_n, min_studies: 2, maf_min: 0, genomic_control: false, overlap: false, zcutoff: 1,
                   min_weight: 1, minmax_freq: false, precision: 8}
   samplesize:                  # with its options on
-    site_params: {scheme: samplesize, min_studies: 2, maf_min: 0, genomic_control: false, overlap: true, zcutoff: 1,
+    site_params: {scheme: samplesize, weight: total_n, min_studies: 2, maf_min: 0, genomic_control: false, overlap: true, zcutoff: 1,
                   min_weight: 10000, minmax_freq: true, precision: 8}
 
 site:

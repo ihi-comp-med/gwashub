@@ -173,6 +173,34 @@ def test_metal_matches_hand_calculation_and_keeps_its_files(tmp_path):
     assert (out / "metal_console.txt").read_text().strip() in console
 
 
+@needs_image("gwashub/metal")
+def test_metal_sample_size_weights(tmp_path):
+    """Case/control datasets are weighted by effective N unless total N is chosen; Z and the total weight by hand."""
+    a = study([0.2, 0.05], [0.1, 0.1]).assign(n=100_000, ncase=1000, ncontrol=99_000)
+    b = study([0.3, 0.03], [0.1, 0.1]).assign(n=10_000, ncase=5000, ncontrol=5000)
+    for folder, params, col, w in (("eff", {}, "n_eff", [4 / (1 / 1000 + 1 / 99_000), 10_000]),
+                                   ("total", {"weight": "total_n"}, "n", [100_000, 10_000])):
+        res, _, _, result = run_meta(tmp_path / folder, [a, b], {"scheme": "samplesize", **params}, method="gwashub/metal")
+        r = res.set_index("pos").loc[100]
+        z = (np.sqrt(w) * np.array([2, 3])).sum() / np.sqrt(sum(w))
+        assert np.isclose(r["z"] * (1 if r["ea"] == "A" else -1), z, atol=2e-3) and np.isclose(r[col], sum(w), rtol=1e-3)
+        assert ("n" in res.columns) != ("n_eff" in res.columns)
+        assert ("effective N" if folder == "eff" else "total N") in result["log"]["messages"][0]
+
+
+def test_effective_n():
+    from _metalib.common import effective_n
+    spec = {"n_cases": 1000, "n_controls": 99_000, "trait_type": "binary"}
+    neff = 4 / (1 / 1000 + 1 / 99_000)
+    n = pd.DataFrame({"n": [100_000, 50_000]})
+    assert np.allclose(effective_n(n, spec), [neff, neff / 2])  # the study's counts, scaled by each variant's share of N
+    assert np.allclose(effective_n(pd.DataFrame({"n": [neff, neff]}), spec), neff)  # an N column that is already effective
+    own = pd.DataFrame({"n": [200, 300], "ncase": [100, np.nan], "ncontrol": [100, 200]})
+    assert np.allclose(effective_n(own, {**spec, "n_cases": 100}), [200, 4 / (1 / 100 + 1 / 200)])  # per-variant counts, gap filled
+    assert effective_n(n, {"trait_type": "quantitative", "n_total": 100_000}).tolist() == [100_000, 50_000]
+    assert effective_n(n, {}).tolist() == [100_000, 50_000]  # no counts: N
+
+
 @needs_image("gwashub/gwama", "gwashub/metal")
 def test_gwama_and_metal_agree(tmp_path):
     a, b = study([0.2, 0.05], [0.1, 0.1]), study([-0.1, 0.03], [0.05, 0.1], ea="G", oa="A", eaf=0.7)

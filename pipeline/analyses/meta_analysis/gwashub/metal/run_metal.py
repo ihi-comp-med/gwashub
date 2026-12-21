@@ -12,12 +12,12 @@ in CONTRIBUTING.md, section 6, and at the top of _metalib/common.py.
 Inputs
   --inputs   [{"id", "label", "path", "n_cases", "n_controls", "n_total", "trait_type", "ancestry", "sex"}, ...], at least
              two. Each path is a QC'd file (GRCh38, ea = ALT): chr pos ea oa beta se p eaf [n ncase ncontrol rsid info].
-  --params   scheme (stderr | samplesize), min_studies, maf_min, genomic_control, overlap, zcutoff, min_weight,
+  --params   scheme (stderr | samplesize), weight (effective_n | total_n), min_studies, maf_min, genomic_control, overlap, zcutoff, min_weight,
              minmax_freq, precision (analysis.yaml).
 
 Outputs
   OUT_DIR/meta_results.tsv.gz   chr pos rsid ea oa p direction n_studies q het_p i2 eaf [eaf_min eaf_max], plus beta se
-                                (stderr scheme) or z n (samplesize scheme). ea is METAL's Allele1 (upper-cased); i2 is
+                                (stderr scheme) or z and the total weight, n_eff or n (samplesize scheme). ea is METAL's Allele1 (upper-cased); i2 is
                                 METAL's HetISq / 100; n_studies is HetDf + 1.
   OUT_DIR/metal_script.txt, metal_console.txt, metal_info.txt   METAL's script and its own output, for download
   --log      {"method": "gwashub/metal", "verdict": "pass", "metrics", "messages", "studies", "files"}. A failure exits
@@ -31,9 +31,10 @@ Notes for whoever maintains this
   precision (validation/03_metal checks this). SCHEME SAMPLESIZE combines Z-scores taken from P and the sign of BETA,
   weighted by sqrt(N): it ignores the SEs, so it is robust to datasets whose effects are on different scales, but it
   gives no pooled effect size and relies on N being right.
-- In the samplesize scheme N is the dataset's per-variant N (or its total when it has no N column). For case/control
-  traits an effective N, 4 / (1/cases + 1/controls), is the better weight when case fractions differ a lot between
-  datasets; the total N is used here.
+- In the samplesize scheme the weight of a case/control dataset is its effective N, 4 / (1/cases + 1/controls)
+  (_metalib.common.effective_n), as METAL's authors advise: with total N, an unbalanced dataset would count for more
+  than its data are worth. weight = total_n uses the per-variant N (or the study's total when there is no N column),
+  as does every quantitative trait. MINWEIGHT is in the same units.
 - OVERLAP ON (samplesize scheme only) estimates the correlation of each pair of datasets' Z-scores from variants
   with |Z| < ZCUTOFF and adjusts the weights for it. In the stderr scheme METAL ignores it.
 - GENOMICCONTROL ON corrects each file by the lambda METAL estimates from that file; the same over-correction caveat
@@ -48,7 +49,8 @@ import shutil
 
 import pandas as pd
 
-from _metalib.common import load_study, marker_id, parse_args, run_tool, say, split_marker, tool_failed, write_log, write_results
+from _metalib.common import effective_n, load_study, marker_id, parse_args, run_tool, say, split_marker, tool_failed, \
+    write_log, write_results
 
 
 def main():
@@ -56,6 +58,9 @@ def main():
     work = os.path.join(a.out, "metal_work")
     os.makedirs(work, exist_ok=True)
     scheme = p.get("scheme", "stderr")
+    # METAL's standard-error scheme doesn't use the weights
+    effective = scheme == "samplesize" and p.get("weight", "effective_n") == "effective_n" \
+        and any(s.get("trait_type") != "quantitative" for s in specs)
     digits = int(p.get("precision", 8))
     script = ["SCHEME " + ("STDERR" if scheme == "stderr" else "SAMPLESIZE"), "AVERAGEFREQ ON",
               "MINMAXFREQ " + ("ON" if p.get("minmax_freq") else "OFF"),
@@ -72,7 +77,7 @@ def main():
         if "rsid" in df:
             rsids.update(dict(zip(df["MARKERNAME"], df["rsid"])))
         out = pd.DataFrame({"MARKERNAME": df["MARKERNAME"], "EA": df["ea"], "NEA": df["oa"], "BETA": df["beta"], "SE": df["se"],
-                            "P": df["p"], "N": df["n"], "EAF": df["eaf"] if "eaf" in df else 0.5})
+                            "P": df["p"], "N": effective_n(df, s) if effective else df["n"], "EAF": df["eaf"] if "eaf" in df else 0.5})
         path = os.path.join(work, f"study_{s['id']}.txt")
         out.drop_duplicates("MARKERNAME").to_csv(path, sep="\t", index=False, na_rep="NA")
         script.append(f"PROCESS {path}")
@@ -101,7 +106,7 @@ def main():
     if scheme == "stderr":
         res["beta"], res["se"] = m["Effect"], m["StdErr"]
     else:
-        res["z"], res["n"] = m["Zscore"], m["Weight"]
+        res["z"], res["n_eff" if effective else "n"] = m["Zscore"], m["Weight"]
     for src, dst in (("Freq1", "eaf"), ("MinFreq", "eaf_min"), ("MaxFreq", "eaf_max")):
         if src in m:
             res[dst] = m[src]
@@ -109,7 +114,7 @@ def main():
     say(f"Writing {len(res):,} variants (in at least {p.get('min_studies', 2)} datasets)")
     write_results(res, a.out)
     write_log(a.log, "gwashub/metal", "pass", {"scheme": scheme},
-              [f"METAL ({scheme} scheme) meta-analysis of {len(res):,} variants across {len(specs)} datasets."],
+              [f"METAL ({scheme} scheme{', weighted by ' + ('effective' if effective else 'total') + ' N' if scheme == 'samplesize' else ''}) meta-analysis of {len(res):,} variants across {len(specs)} datasets."],
               studies=infos, files=files)
     shutil.rmtree(work)
 
