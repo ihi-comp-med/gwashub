@@ -6,7 +6,7 @@ environment's settings (infra/gwashub_infra/config.py, SHARED_HOSTS) and the sta
 (devtools/shared_host_*.sh) call it. Every command takes the environment name first:
 
     python devtools/shared_host.py render-env <env>               # the env file, on stdout only: it holds secrets
-    python devtools/shared_host.py render-unit <env> api|worker|logs   # a systemd unit
+    python devtools/shared_host.py render-unit <env> api|worker   # a systemd unit
     python devtools/shared_host.py render-nginx <env> --cert P --key P
     python devtools/shared_host.py check-site <env>               # health, and the development sign-in is not there
     python devtools/shared_host.py preflight <env>                # right AWS account, clean git tree
@@ -35,7 +35,6 @@ from gwashub_infra.config import SHARED_HOSTS, SharedHostConfig  # noqa: E402
 
 PREFIX = "/opt/gwashub"
 RUN = f"{PREFIX}/current/infra/shared_host/gwashub-run"
-LOGS = f"{PREFIX}/current/infra/shared_host/gwashub_logs.py"
 RDS_CA_BUNDLE = f"{PREFIX}/rds-global-bundle.pem"
 RELEASE_NAME = re.compile(r"^\d{8}-\d{6}-[0-9a-f]+$")  # <UTC yyyymmdd-hhmmss>-<git short sha>
 SHELL_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -140,11 +139,11 @@ UNIT = """[Unit]
 Description={description}
 After=network-online.target
 Wants=network-online.target
-{unit_extra}
+
 [Service]
 User=gwashub
 Group=gwashub
-{service_extra}ExecStart={exec_start}
+ExecStart={exec_start}
 Restart=always
 RestartSec=5
 MemoryMax={memory}
@@ -157,10 +156,6 @@ ProtectSystem=full
 [Install]
 WantedBy=multi-user.target
 """
-
-# Each start logs which release it runs, "GWASHub release releases/<UTC time>-<git sha>", so the logs say which code to look at
-# (after a rollback too). $$ is a plain $ to systemd.
-LOG_RELEASE = f"ExecStartPre=/bin/sh -c 'echo \"GWASHub release $$(readlink {PREFIX}/current)\"'\n"
 
 
 def nginx_address(cfg: SharedHostConfig) -> str:
@@ -179,21 +174,12 @@ def render_unit(kind: str, cfg: SharedHostConfig) -> str:
     if kind == "api":
         exec_start = (f"{RUN} uvicorn gwashub_api.main:app --app-dir api --host {cfg.host_private_ip} --port {cfg.api_port} "
                       f"--proxy-headers --forwarded-allow-ips {nginx_address(cfg)}")
-        return UNIT.format(description="GWASHub API", exec_start=exec_start, memory=cfg.api_memory, cpu=cfg.api_cpu,
-                           unit_extra="", service_extra=LOG_RELEASE)
+        return UNIT.format(description="GWASHub API", exec_start=exec_start, memory=cfg.api_memory, cpu=cfg.api_cpu)
     if kind == "worker":
         nginx_address(cfg)  # the same configuration rules for both units
         return UNIT.format(description="GWASHub worker (Batch job events)", exec_start=f"{RUN} python -m gwashub_api.worker",
-                           memory=cfg.worker_memory, cpu=cfg.worker_cpu, unit_extra="", service_extra=LOG_RELEASE)
-    if kind == "logs":
-        # Not through gwashub-run: it needs none of the settings, so it isn't given the secrets. The systemd-journal group lets it
-        # read the journal; it asks for GWASHub's two units only. A release from before this service has no script: not started.
-        return UNIT.format(description="GWASHub logs to CloudWatch",
-                           exec_start=f"{PREFIX}/current/.venv/bin/python {LOGS} --region {cfg.region} "
-                                      f"--group /gwashub/{cfg.name}/app --state {PREFIX}/data/logs.cursor",
-                           memory=cfg.logs_memory, cpu=cfg.logs_cpu, unit_extra=f"ConditionPathExists={LOGS}\n",
-                           service_extra="SupplementaryGroups=systemd-journal\n")
-    raise ValueError(f"A unit is 'api', 'worker' or 'logs', not {kind!r}")
+                           memory=cfg.worker_memory, cpu=cfg.worker_cpu)
+    raise ValueError(f"A unit is 'api' or 'worker', not {kind!r}")
 
 
 NGINX = """server {{
@@ -363,7 +349,7 @@ def main(argv: list[str] | None = None) -> int:
         return p
 
     command("render-env")
-    command("render-unit").add_argument("kind", choices=("api", "worker", "logs"))
+    command("render-unit").add_argument("kind", choices=("api", "worker"))
     nginx = command("render-nginx")
     nginx.add_argument("--cert", required=True, help="the certificate's path on the nginx machine")
     nginx.add_argument("--key", required=True, help="the private key's path on the nginx machine")

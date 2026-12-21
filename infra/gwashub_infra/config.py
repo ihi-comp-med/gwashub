@@ -3,7 +3,6 @@ described in docs/AWS_FULL.md (Multi-AZ database, more NAT gateways and tasks, l
 
 SHARED_HOSTS holds the other kind of target: GWASHub on a host, a MySQL server and a web proxy that already exist
 (infra/gwashub_infra/shared_host_stack.py). Its settings are a different shape, so it has its own class."""
-import re
 from dataclasses import dataclass
 
 
@@ -71,19 +70,8 @@ class SharedHostConfig:
     api_cpu: str = "100%"
     worker_memory: str = "512M"
     worker_cpu: str = "50%"
-    logs_memory: str = "192M"  # and for the small service that copies their logs to CloudWatch
-    logs_cpu: str = "10%"
-    # IAM roles or users, in any account, that may take the read-only role gwashub-<name>-debug (logs, job status; no data).
-    # Full ARNs, paths included. Empty: the role isn't made.
-    debug_principals: tuple[str, ...] = ()
 
     def __post_init__(self):
-        if isinstance(self.debug_principals, str):
-            raise ValueError("debug_principals is a tuple of ARNs, not one string")
-        for arn in self.debug_principals:
-            if not re.fullmatch(r"arn:aws:iam::\d{12}:(role|user)/[\w+=,.@/-]+", arn):
-                raise ValueError(f"debug_principals takes the ARNs of IAM roles or users, not {arn!r} (for a session ARN, "
-                                 "arn:aws:sts::...:assumed-role/..., give the role behind it)")
         if not self.availability_zones or len(self.availability_zones) != len(self.batch_subnet_cidrs):
             raise ValueError("availability_zones and batch_subnet_cidrs need one entry each per Batch subnet")
 
