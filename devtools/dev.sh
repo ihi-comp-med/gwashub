@@ -4,7 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
-[ -x "$PY" ] || { /opt/homebrew/bin/python3.12 -m venv .venv && .venv/bin/pip install -q -r requirements.txt; }
+if [ ! -x "$PY" ]; then
+  command -v python3.12 >/dev/null || { echo "GWASHub needs Python 3.12: install it so that python3.12 is on your PATH, then run this again." >&2; exit 1; }
+  python3.12 -m venv .venv && .venv/bin/pip install -q -r requirements.txt
+fi
 [ -d web/node_modules ] || (cd web && npm install)
 # QC steps run in their images (R, bcftools, gwas2vcf and LDSC aren't on this machine); build any that are missing.
 MISSING=$($PY -c "from pipeline.runner.catalog import load_images; from pipeline.runner.executor import missing_local_images; print(' '.join(missing_local_images(load_images())))")

@@ -24,6 +24,8 @@ pick-a-user sign-in) and **on AWS** (S3, Postgres, AWS Batch, Cognito sign-in wi
 
 ## Quick start (local)
 
+Needs Python 3.12 (`python3.12` on your `PATH`), Node.js with npm, and Docker running.
+
 ```bash
 ./devtools/dev.sh --fresh   # first time: venv, pipeline images, synthetic data, seeded DB, 14 demo uploads, 3 meta-analyses
 ./devtools/dev.sh           # afterwards
