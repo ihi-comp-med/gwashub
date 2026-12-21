@@ -83,11 +83,11 @@ client/              gwashub_upload.py: the bulk upload script (standard library
 practice/            synthetic files for the site's Practice project (files.json: what to enter for each)
 images/app/          the site image (API and worker)
 infra/               AWS CDK app: Network, Data and App stacks (docs/AWS_FULL.md); the Shared stack for a shared host (docs/SHARED_HOST.md)
-devtools/            dev.sh, build_images.sh, synth.py (synthetic data), seed.py, e2e.py, run_demo.py; AWS: aws_cdk_deploy.sh,
+devtools/            dev.sh, build_images.sh, synth.py (synthetic data), seed.py, e2e.py; AWS: aws_cdk_deploy.sh,
                      aws_admin.sh, aws_hibernate.sh, aws_upload_resources.py, aws_db_tunnel.sh, aws_bookmarks.py; shared host:
                      shared_host_setup.sh, shared_host_deploy.sh, shared_host_admin.sh, shared_host.py
 docs/                PROGRESS (where it stands), AWS guides, validation plan, bulk upload design; images/ (posters, drawn from posters/ by render.sh)
-local/               git-ignored: synthetic/ (fake data + resources), app/ (dev DB, uploads, runs), runs/
+local/               git-ignored: synthetic/ (fake data + resources), app/ (dev DB, uploads, runs)
 ```
 
 ## Tests

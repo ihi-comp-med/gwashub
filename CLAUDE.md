@@ -19,7 +19,7 @@ Read before substantial work:
 | `web/` | Frontend: Nuxt 4 + PrimeVue 4 SPA; `/api` proxied to :8000 in dev |
 | `api/` | Backend web service: FastAPI (`gwashub_api`): projects, roles, datasets, metadata, pipelines, resources, meta-analysis. Tests in `api/tests/` |
 | `pipeline/` | Compute that runs as batch jobs (Python package `pipeline`) |
-| `pipeline/runner/` | Runs a pipeline (one process per step); `jobspec.py` runs a job spec (locally or as a Batch job, `aws/batch_entry.py`). CLI: `python -m pipeline.runner run …` |
+| `pipeline/runner/` | Runs a pipeline (one process per step); `jobspec.py` runs a job spec (locally or as a Batch job, `aws/batch_entry.py`). |
 | `pipeline/qc_steps/` | QC steps by owner: `gwashub/` (defaults), `<consortium>/` (added by pull request, see `CONTRIBUTING.md`); one folder per step (script, `step.yaml`, `test_<name>.py`); shared `_lib/`, `templates/` (pipeline templates a new project starts from: `default`) |
 | `pipeline/images/` | Images steps and methods run in, by owner: `gwashub/base` (Python), `gwashub/base-r` (R), `gwashub/vcf` (bcftools + liftover, gwas2vcf; x86-64), `gwashub/ldsc` (bulik/ldsc; x86-64), `gwashub/gwama`, `gwashub/metal` (pinned, checksummed releases); consortium images build `FROM` these |
 | `pipeline/analyses/` | `meta_analysis/<owner>/<method>/` (`analysis.yaml` + script): `gwashub/gwama` (default), `gwashub/metal`, consortium methods by PR; shared `_metalib/` (inputs, `publish.py` post-processing) |
@@ -29,9 +29,9 @@ Read before substantial work:
 | `client/` | `gwashub_upload.py`: the bulk upload script (standard library only; served by the site with its address filled in) and its tests |
 | `images/app/` | The site image (API and worker) |
 | `infra/` | AWS CDK app (Network, Data, App stacks); see `docs/AWS_FULL.md` |
-| `devtools/` | `dev.sh`, `build_images.sh`, `synth.py` (synthetic data and references), `seed.py`, `e2e.py`, `run_demo.py`; AWS: `aws_cdk_deploy.sh` (deploy), `aws_admin.sh` (admin commands), `aws_hibernate.sh` (sleep/wake: near-zero cost, data kept), `aws_upload_resources.py` (reference files to S3), `aws_db_tunnel.sh`, `aws_bookmarks.py` |
+| `devtools/` | `dev.sh`, `build_images.sh`, `synth.py` (synthetic data and references), `seed.py`, `e2e.py`; AWS: `aws_cdk_deploy.sh` (deploy), `aws_admin.sh` (admin commands), `aws_hibernate.sh` (sleep/wake: near-zero cost, data kept), `aws_upload_resources.py` (reference files to S3), `aws_db_tunnel.sh`, `aws_bookmarks.py` |
 | `docs/` | `PROGRESS.md`, AWS guides, `VALIDATION_PLAN.md`; `images/` (posters shown in the README) |
-| `local/` | Git-ignored local state: `synthetic/` (fake data + resources), `app/` (dev DB, uploads, run outputs), `runs/` (CLI runs) |
+| `local/` | Git-ignored local state: `synthetic/` (fake data + resources), `app/` (dev DB, uploads, run outputs) |
 
 The original sources were git clones that have been removed; they remain on GitHub if anything else
 needs porting: `nicksunderland/qc-pipeline` (copied into `pipeline/`),
