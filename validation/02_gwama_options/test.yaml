@@ -39,7 +39,7 @@ thresholds:                    # read by 3_compare.R and shown on the Validation
   p_max_rel_diff: 1.0e-4                # site vs GWAMA by hand, p > 1e-300 (also the two sex-differentiated p-values)
   het_max_abs_diff: 1.0e-6              # Q, its p and I²
   n_eaf_max_abs_diff: 1.0e-6            # total N and EAF
-  gc_lambda_max_abs_diff: 1.0e-6        # λ per dataset (GWAMA's genomic control file)
+  gc_lambda_max_abs_diff: 5.0e-5        # λ per dataset (GWAMA's genomic control file has four decimals)
   maf_removed_identical: true           # variants each dataset loses to the MAF filter: site (datasets.tsv) vs R
   rerun_identical: true                 # two site runs, same sha256
 

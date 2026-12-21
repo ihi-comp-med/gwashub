@@ -1,7 +1,7 @@
 # Test 2, step 3: compare each site meta-analysis with GWAMA run by hand; write result.json, plot.json, manifest.tsv.
 #   Rscript validation/02_gwama_options/3_compare.R
 # Needs, for each run (options, sex) in local/validation/02_gwama_options/site/<run>/: meta_results.tsv.gz,
-# meta_results_rerun.tsv.gz (the second run), datasets.tsv, and for the options run gwama_gc.txt; reference/ (step 2);
+# meta_results_rerun.tsv.gz (the second run), datasets.tsv, and for the options run genomic_control.tsv; reference/ (step 2);
 # and site_run.yaml filled in.
 source(file.path("validation", "_lib", "common.R"))
 t <- test_context("02_gwama_options")
@@ -35,7 +35,7 @@ for (run in names(t$cfg$runs)) {
                                         if (nrow(ds) == nrow(mr)) sum(site_maf != mr$removed_maf) else nrow(ds), 0, "equal", group)
 
   if (any(unlist(r$gwama_args) == "--genomic_control")) {
-    lam_site <- read_gc(need("site", run, "gwama_gc.txt"))
+    lam_site <- fread(need("site", run, "genomic_control.tsv"))$lambda
     lam_ref <- read_gc(need("reference", run, "gwama.gc.out"))
     checks[[length(checks) + 1]] <- check(paste0(run, "_gc_lambda"), "λ per dataset (genomic control): largest absolute difference",
                                           if (length(lam_site) == length(lam_ref)) max(abs(lam_site - lam_ref)) else Inf, th$gc_lambda_max_abs_diff,

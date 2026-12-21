@@ -24,7 +24,7 @@ that their effects are on the linear scale, which doesn't affect this comparison
    `site/UKB_M_qc.tsv`.
 4. Run the two meta-analyses with GWAMA and the settings in test.yaml `runs.<run>.site_params`, each **twice**. For each
    run save to `site/<run>/`: `meta_results.tsv.gz` (and the second run's as `meta_results_rerun.tsv.gz`) and
-   `datasets.tsv`; for the options run also `gwama_gc.txt` (the GWAMA genomic control file on the results page). If
+   `datasets.tsv`; for the options run also `genomic_control.tsv` ("Genomic control: λGC per dataset" on the results page). If
    the options run used other QC runs of UKB, HERMES or FINNGEN than test 1 did (datasets.tsv `qc_run_id`), download
    those QC'd files to `site/<SOURCE>_qc.tsv` too: the reference must use the same files.
 5. Fill in `site_run.yaml`, including each run's `dataset_order` (datasets.tsv, `position` column).
