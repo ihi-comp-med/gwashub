@@ -42,6 +42,15 @@ set up their authenticator app again. Anyone using the upload script makes a new
    .venv/bin/python devtools/aws_share_project.py dev hcm arn:aws:iam::ACCOUNT:user/NAME --apply
    ```
 
+   If the old site's AWS organization has a resource control policy that blocks outsiders (AWS sets one up in some new
+   organizations), the copy fails with `AccessDenied` whatever the bucket policies say. This adds an exception for that one person.
+   Without `--apply` it only shows the change. It gives no access by itself, but it does loosen a protection that covers every
+   account, so take it away after the copy (step 8).
+
+   ```bash
+   .venv/bin/python devtools/aws_org_exception.py arn:aws:iam::ACCOUNT:user/NAME --apply
+   ```
+
 4. **New site: copy.** Run those commands with the new site's bucket names. The person's own AWS account must also allow them to read the
    old buckets, decrypt with the old key, and write to the new buckets and their key.
 5. **New site: check, then import.** `--dry-run` writes nothing. Both check that every file arrived with the right size.
@@ -65,6 +74,12 @@ set up their authenticator app again. Anyone using the upload script makes a new
 
    ```bash
    .venv/bin/python devtools/aws_share_project.py dev hcm arn:aws:iam::ACCOUNT:user/NAME --revoke
+   ```
+
+   And the exception, if you made one:
+
+   ```bash
+   .venv/bin/python devtools/aws_org_exception.py arn:aws:iam::ACCOUNT:user/NAME --revoke
    ```
 
 The export holds people's names and emails. Delete `transfer/hcm/` from both results buckets when the move is finished.
