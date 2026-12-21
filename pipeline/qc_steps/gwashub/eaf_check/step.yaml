@@ -9,7 +9,7 @@ narrative: >
   those variants are removed and listed in a table (the warning is still judged on the share before removal).
   Variants not in 1000 Genomes are always kept. It names three common mistakes: a wrong ancestry (warns when the
   frequencies fit another 1000 Genomes population clearly better than the declared one), an EAF column that is really the minor
-  allele frequency (it agrees with the reference only once both are folded to MAF), and strand problems in A/T and C/G
+  allele frequency or alleles swapped for some variants (both agree with the reference only once folded to MAF), and strand problems in A/T and C/G
   SNPs (warns when they disagree with the reference far more often than the other SNPs).
 command: [python, eaf_check.py]
 image: gwashub/vcf   # has gwashub/base's libraries; shares the harmonisation job (one Batch job fewer)

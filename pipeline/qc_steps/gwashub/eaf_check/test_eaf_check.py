@@ -51,7 +51,11 @@ def test_names_maf_given_as_eaf(tmp_path):
     gwas["eaf"] = np.minimum(ref["eur_afreq"], 1 - ref["eur_afreq"]).to_numpy()
     log, _ = run_step("eaf_check", gwas, {"ancestry": "EUR"}, tmp_path, resources=res)
     assert log["verdict"] == "warn" and log["metrics"]["large_diff_fraction_as_maf"] == 0
-    assert any("minor allele frequency" in m for m in log["messages"])
+    assert any("minor allele frequency" in m and "swapped for some variants" in m for m in log["messages"])
+    (tmp_path / "c").mkdir()
+    gwas["eaf"] = np.where(np.arange(len(ref)) % 4 == 0, 1 - ref["eur_afreq"], ref["eur_afreq"])  # alleles swapped for a quarter
+    log, _ = run_step("eaf_check", gwas, {"ancestry": "EUR"}, tmp_path / "c", resources=res)
+    assert log["verdict"] == "warn" and any("swapped for some variants" in m for m in log["messages"])
     (tmp_path / "b").mkdir()
     gwas["eaf"] = 1 - ref["eur_afreq"].to_numpy()  # swapped allele columns: also agree once folded, but are not MAF
     log, _ = run_step("eaf_check", gwas, {"ancestry": "EUR"}, tmp_path / "b", resources=res)

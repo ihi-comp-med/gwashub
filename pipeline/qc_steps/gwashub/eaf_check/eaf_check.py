@@ -11,8 +11,8 @@ variants are removed (and written to removed_rows.tsv.gz); the warning is still 
 Variants not found in 1000 Genomes are always kept.
 
 Three common mistakes are named when seen: a wrong ancestry (the frequencies fit another 1000 Genomes population
-clearly better than the declared one), an EAF column that is really the minor allele frequency (frequencies agree with
-the reference once both are folded to MAF, but not as given), and strand problems in A/T and C/G SNPs (which
+clearly better than the declared one), an EAF column that is really the minor allele frequency, or alleles swapped for
+some variants (either way, frequencies agree with the reference once both are folded to MAF, but not as given), and strand problems in A/T and C/G SNPs (which
 harmonisation can't see from the alleles: those SNPs then disagree with the reference far more often than the others).
 
 Reference: all_afreq_b38.tsv.gz, tab-separated with id, chr, pos_b38, ref, alt and <pop>_afreq (ALT allele
@@ -189,8 +189,9 @@ def main():
         metrics["large_diff_fraction_as_maf"] = maf_frac
         if (rest_frac > opts["warn_diff_fraction"] and swap_frac > opts["warn_diff_fraction"]
                 and maf_frac < min(opts["warn_diff_fraction"], rest_frac / 3)):
-            messages.append(f"As minor allele frequencies only {100 * maf_frac:.2f}% differ: the EAF column looks like the minor "
-                            "allele frequency, not the frequency of the effect allele. Upload the effect allele's frequency.")
+            messages.append(f"As minor allele frequencies only {100 * maf_frac:.2f}% differ. Either the EAF column is the minor "
+                            "allele frequency, not the frequency of the effect allele, or the effect and other alleles are swapped "
+                            "for some variants. Check both in the uploaded file.")
     # Wrong ancestry declared: the dataset's frequencies sit clearly closer to another population's.
     fit = {c.split("_")[0].upper(): float((m["eaf"] - m[c]).abs().mean()) for c in pops if m[c].notna().sum() >= 100}
     if fit:
