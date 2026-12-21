@@ -88,6 +88,7 @@ DATASET_COLUMNS = [
     ("removed_maf", "Removed: below the method's minimum MAF"),
     ("variants_used", "Variants passed to the method"),
     ("in_results", "Variants in meta_results.tsv.gz with this dataset contributing"),
+    ("eaf_flagged", "Of those, variants whose allele frequency GWAMA flags as far from the datasets before this one"),
     ("lambda_gc", "λGC of the cleaned file"),
     ("lead_loci_covered", "Lead loci (their lead SNP) present in this dataset"),
     ("direction_agreement", "Share of those lead loci where this dataset's effect has the same sign as the meta-analysis"),
@@ -191,6 +192,7 @@ RESULT_HELP = {
     "n": "Total sample size over those datasets", "n_eff": "Total effective sample size over those datasets (METAL's weight)",
     "eaf": "Effect-allele frequency, weighted by sample size",
     "q": "Cochran's Q", "het_p": "Heterogeneity P-value (Cochran's Q)", "i2": "I² (0 to 1)",
+    "eaf_flags": "Datasets whose allele frequency GWAMA flags as far from the others' (listed in gwama_errors.txt); swapped alleles are one cause",
     "eaf_min": "Smallest effect-allele frequency across datasets", "eaf_max": "Largest effect-allele frequency across datasets",
     "gender_differentiated_p": "Sex-differentiated P-value (GWAMA --sex)", "gender_heterogeneity_p": "Sex heterogeneity P-value (GWAMA --sex)",
     "direction": "One symbol per dataset, in the order of datasets.tsv: + effect allele raises the trait or risk, - lowers it, 0 effect of exactly 0, ? variant missing (GWAMA: or the dataset's P above the direction threshold)",
@@ -291,7 +293,7 @@ def main():
         "n_genome_wide_sig": int((res["p"] < opts["gws"]).sum()), "n_loci": int(len(leads)), "n_loci_heterogeneous": n_het,
         "lambda_gc": None if not np.isfinite(lam) else round(lam, 4), "studies": studies, **loci_info,
         "n_region_files": len(region_files), "gene_track": regions.load_genes(a.resources) is not None,
-        "dataset_pairs": pairs,
+        "dataset_pairs": pairs, "eaf_flagged": (mlog.get("metrics") or {}).get("eaf_flagged"),  # None: the method doesn't check
     }
     with open(os.path.join(a.out, "summary.json"), "w") as f:
         json.dump(summary, f, indent=2, default=float)

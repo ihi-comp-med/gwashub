@@ -71,6 +71,18 @@ def test_gwama_fixed_effects_match_hand_calculation(tmp_path):
     assert (out / "gwama_console.txt").read_text().split("\n\n", 1)[1].strip() in console
 
 
+@needs_image("gwashub/gwama")
+def test_gwama_frequency_flags_are_counted(tmp_path):
+    """A dataset whose EAF is reversed at one variant: counted for it, on the variant and at the lead locus."""
+    good = study([0.8, 0.0], [0.1, 0.1], eaf=0.2)
+    odd = good.assign(eaf=[0.8, 0.2])
+    res, summ, out, result = run_meta(tmp_path, [good, good.assign(beta=[0.7, 0.01]), odd])
+    assert res.set_index("pos")["eaf_flags"].to_dict() == {100: 1, 200: 0}
+    assert summ["eaf_flagged"] == 1 and [s["eaf_flagged"] for s in summ["studies"]] == [0, 0, 1]
+    assert pd.read_csv(out / "lead_loci.tsv", sep="\t")["eaf_flags"].tolist() == [1]
+    assert pd.read_csv(out / "datasets.tsv", sep="\t")["eaf_flagged"].tolist() == [0, 0, 1]
+
+
 def genome(seed, n=600, chroms=("1", "2", "3", "X"), inflate=1.0):
     """A small multi-chromosome dataset: shared positions (so variants match across datasets), alleles written either
     way round, a few real effects; inflate scales the test statistics (for genomic control)."""

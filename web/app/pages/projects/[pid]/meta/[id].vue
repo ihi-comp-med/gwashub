@@ -54,6 +54,8 @@ const sampleTile = computed(() => {
 const studies = computed(() => s.value.studies ?? [])
 // Per-dataset rows: the post-processing's counts joined with each dataset's details and QC (from the API).
 const datasetRows = computed(() => studies.value.map((st: any) => ({ ...(ma.value?.datasets ?? []).find((d: any) => d.id === st.id), ...st })))
+// The dataset with the most variants GWAMA flagged for their allele frequency.
+const mostFlagged = computed(() => [...studies.value].sort((a: any, b: any) => (b.eaf_flagged ?? 0) - (a.eaf_flagged ?? 0))[0])
 const HELP = {
   n: 'Cases and controls given at upload, or the total sample size for a quantitative trait.',
   covered: 'How many of the lead loci (their lead SNP) this dataset has. Low coverage can mean a different genotyping or imputation panel, or a problem such as the wrong genome build.',
@@ -192,6 +194,12 @@ const num = (x: any, d = 4) => x === '' || x == null || Number.isNaN(Number(x)) 
             <Card><template #content><div class="stat">{{ s.lambda_gc?.toFixed(3) }}</div><div class="stat-label">λGC</div></template></Card>
           </div>
 
+          <Message v-if="s.eaf_flagged" severity="warn" :closable="false" icon="pi pi-exclamation-triangle">
+            GWAMA flagged {{ cnt(s.eaf_flagged) }} variants because a dataset's effect allele frequency is far from the others'.
+            Most are in {{ mostFlagged.label }} ({{ cnt(mostFlagged.eaf_flagged) }}). Swapped alleles or a different ancestry can cause this.
+            Flagged lead variants have a warning icon.
+          </Message>
+
           <div class="plots">
             <Card>
               <template #title>Manhattan</template>
@@ -213,7 +221,7 @@ const num = (x: any, d = 4) => x === '' || x == null || Number.isNaN(Number(x)) 
             <template #content>
               <DataTable :value="ma.lead_loci" row-hover class="dt clickable" scrollable scroll-height="420px" @row-click="e => pickRow(e.data)"
                          :row-class="(r: any) => selectedLocus && selectedLocus.chr === String(r.chr) && selectedLocus.pos === Number(r.pos) ? 'sel' : ''">
-                <Column header="Variant"><template #body="{ data }"><span class="mono">{{ data.rsid || '–' }}</span></template></Column>
+                <Column header="Variant"><template #body="{ data }"><span class="mono">{{ data.rsid || '–' }}</span> <i v-if="Number(data.eaf_flags) > 0" v-tooltip.top="'GWAMA flagged this variant: a dataset\'s effect allele frequency is far from the others\''" class="pi pi-exclamation-triangle warnv" /></template></Column>
                 <Column header="Position"><template #body="{ data }"><span class="mono">{{ data.chr }}:{{ Number(data.pos).toLocaleString() }}</span></template></Column>
                 <Column header="Nearest gene"><template #body="{ data }"><i v-if="data.nearest_pc_gene || data.nearest_gene" v-tooltip.top="data.genes_in_locus ? `Protein-coding genes in the locus: ${String(data.genes_in_locus).split(';').join(', ')}` : undefined">{{ data.nearest_pc_gene || data.nearest_gene }}</i></template></Column>
                 <Column header="Locus">

@@ -22,7 +22,8 @@ Inputs
              direction_threshold, sex_differentiated (analysis.yaml).
 
 Outputs
-  OUT_DIR/meta_results.tsv.gz   chr pos rsid ea oa beta se z p n_studies n eaf q het_p i2 direction, plus
+  OUT_DIR/meta_results.tsv.gz   chr pos rsid ea oa beta se z p n_studies n eaf q het_p i2 direction eaf_flags (datasets
+                                whose EAF GWAMA flags as far from the others'), plus
                                 gender_differentiated_p and gender_heterogeneity_p with --sex. ea is GWAMA's
                                 reference_allele (the allele beta refers to); n is the sum of the datasets' N.
   OUT_DIR/gwama_console.txt, gwama_log.txt, gwama_errors.txt   GWAMA's own output, for download (each chromosome's
@@ -57,6 +58,7 @@ Notes for whoever maintains this
   it gave GWAMA, not by publish.py from the direction string.
 """
 import os
+import re
 import shutil
 
 import numpy as np
@@ -75,6 +77,21 @@ CHI2_MEDIAN = 0.4549364  # GWAMA's median of chi-squared with 1 df (qchisq(0.5, 
 
 def chrom_key(c):
     return (0, int(c)) if str(c).isdigit() else (1, str(c))
+
+
+def eaf_flags(path):
+    """The variants GWAMA's error file flags for a "large effect allele frequency discrepancy": [(marker, dataset id)].
+    It compares each dataset with the mean of those read before it, and writes two lines per flag."""
+    out, marker = [], None
+    if os.path.exists(path):
+        with open(path) as f:
+            for line in f:
+                if m := re.search(r"Marker (\S+) has large effect allele frequency discrepancy", line):
+                    marker = m.group(1)
+                elif marker and (m := re.search(r"study_([^/\s]+)\.txt has EAF", line)):
+                    out.append((marker, m.group(1)))
+                    marker = None
+    return out
 
 
 def gwama_lambda(beta, se):
@@ -136,7 +153,7 @@ def main():
     open(console, "w").close()
     for name, _ in OUTPUTS.values():
         open(os.path.join(a.out, name), "w").close()
-    results, in_results = [], [0] * len(specs)
+    results, in_results, flagged = [], [0] * len(specs), [0] * len(specs)
     for c in order:
         folder = os.path.join(work, f"chr_{c}")
         where = "" if c == "all" else f" on chromosome {c}"
@@ -181,10 +198,14 @@ def main():
         for i, s in enumerate(specs):  # variants in the results each dataset contributed to
             mk = pd.read_csv(os.path.join(folder, f"study_{s['id']}.txt"), sep="\t", usecols=["MARKERNAME"])["MARKERNAME"]
             in_results[i] += int(mk.isin(kept).sum())
+        eaf = [(mk, i) for mk, i in eaf_flags(os.path.join(folder, "gwama.err.out")) if mk in kept]
+        res["eaf_flags"] = g["rs_number"].map(pd.Series([mk for mk, _ in eaf], dtype=str).value_counts()).fillna(0).astype(int)
+        for i, s in enumerate(specs):
+            flagged[i] += sum(d == str(s["id"]) for _, d in eaf)
         results.append(res[keep])
         shutil.rmtree(folder)  # this chromosome's inputs: reproducible from the datasets
-    for info, n in zip(infos, in_results):
-        info["in_results"] = n
+    for info, n, n_flagged in zip(infos, in_results, flagged):
+        info["in_results"], info["eaf_flagged"] = n, n_flagged
 
     res = sort_results(pd.concat(results, ignore_index=True))
     say(f"Writing {len(res):,} variants (in at least {p.get('min_studies', 2)} datasets)")
@@ -200,7 +221,7 @@ def main():
     if p.get("genomic_control") and not gwama_gc:
         options.append("genomic control per dataset, as GWAMA's --genomic_control")
     how = "on the whole genome in one run" if whole_genome else f"one chromosome at a time ({len(order)} runs)"
-    write_log(a.log, "gwashub/gwama", "pass", {"model": p.get("model", "fixed"), "runs": len(order)},
+    write_log(a.log, "gwashub/gwama", "pass", {"model": p.get("model", "fixed"), "runs": len(order), "eaf_flagged": int((res["eaf_flags"] > 0).sum())},
               [f"GWAMA {p.get('model', 'fixed')}-effects meta-analysis of {len(res):,} variants across {len(specs)} datasets, "
                f"{how}" + (f" (options: {', '.join(o if ' ' in o else '--' + o for o in options)})." if options else ".")],
               studies=infos, files=files)
