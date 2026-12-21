@@ -273,7 +273,7 @@ const num = (x: any, d = 4) => x === '' || x == null || Number.isNaN(Number(x)) 
                   <template #header><span>Outlier loci <i v-tooltip.top="HELP.outliers" class="pi pi-info-circle hint" /></span></template>
                   <template #body="{ data }"><span :class="{ warnv: data.outlier_loci > 0 }">{{ data.outlier_loci ?? '–' }}</span></template>
                 </Column>
-                <Column>
+                <Column header-class="as-written">
                   <template #header><span>λGC <i v-tooltip.top="HELP.lambda" class="pi pi-info-circle hint" /></span></template>
                   <template #body="{ data }"><span :class="{ warnv: data.lambda_gc > 1.1 }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</span></template>
                 </Column>

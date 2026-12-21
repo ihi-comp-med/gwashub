@@ -124,7 +124,7 @@ async function stopMeta(a: any) {
               <template v-else>{{ data.n_cases?.toLocaleString() }} / {{ data.n_controls?.toLocaleString() }}</template>
             </template></Column>
             <Column header="Variants"><template #body="{ data }">{{ data.rows?.toLocaleString() ?? '–' }}</template></Column>
-            <Column header="λGC"><template #body="{ data }"><span :class="{ warnv: data.lambda_gc > 1.1 }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</span></template></Column>
+            <Column header="λGC" header-class="as-written"><template #body="{ data }"><span :class="{ warnv: data.lambda_gc > 1.1 }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</span></template></Column>
             <Column header="QC">
               <template #body="{ data }">
                 <Tag :value="STATUS_META[data.status as DatasetStatus].label" :severity="STATUS_META[data.status as DatasetStatus].severity" />
@@ -171,7 +171,7 @@ async function stopMeta(a: any) {
             <Column header="Method"><template #body="{ data }">{{ methodSummary(data) }}</template></Column>
             <Column header="Variants"><template #body="{ data }">{{ data.summary?.n_variants?.toLocaleString() ?? '–' }}</template></Column>
             <Column header="Loci"><template #body="{ data }">{{ data.summary?.n_loci ?? '–' }}</template></Column>
-            <Column header="λGC"><template #body="{ data }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</template></Column>
+            <Column header="λGC" header-class="as-written"><template #body="{ data }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</template></Column>
             <Column header="Run by"><template #body="{ data }">{{ data.created_by }} · {{ fmtDate(data.created_at) }}</template></Column>
             <Column header="Status">
               <template #body="{ data }">

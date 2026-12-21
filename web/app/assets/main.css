@@ -23,6 +23,8 @@ h1, h2, h3, .page-title { letter-spacing: -0.01em; }
 .p-card .p-card-title { font-size: 1.05rem; font-weight: 600; }
 .p-card .p-card-subtitle { font-size: 0.85rem; }
 .p-datatable .p-datatable-thead > tr > th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--gh-muted); background: transparent; }
+/* Headings whose letters mean something in lower case: capitals turn λGC into ΛGC. */
+.p-datatable .p-datatable-thead > tr > th.as-written { text-transform: none; }
 .container { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
 .page { padding: 32px 0 64px; }
 .page-title { font-size: 1.55rem; font-weight: 700; margin: 0 0 4px; }
