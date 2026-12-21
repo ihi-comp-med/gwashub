@@ -150,7 +150,8 @@ image starts another job, which adds a few minutes to a run.
 
 ## 5. The pull request
 
-Use the pull request template. Automated checks run every step's tests and build every image. The
+Use the pull request template. Automated checks (`.github/workflows/tests.yml`) run every test, and build the images
+when anything in `pipeline/images/` changed. The
 consortium's maintainers (listed in `.github/CODEOWNERS`) and a GWASHub maintainer review it. After
 it's merged, the next deploy makes the step available.
 

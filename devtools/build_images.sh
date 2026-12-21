@@ -4,6 +4,7 @@
 # Local QC runs use them when GWASHUB_STEP_RUNNER=docker (devtools/dev.sh and the tests set this).
 #   ./devtools/build_images.sh               # all images, in dependency order
 #   ./devtools/build_images.sh gwashub/vcf   # just these
+#   ONLY_PLATFORM=linux/amd64 ./devtools/build_images.sh   # just the images for one platform (.github/workflows/tests.yml)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p local/logs
@@ -11,6 +12,7 @@ ALL=$(.venv/bin/python -c "from pipeline.runner.catalog import build_order, load
 for LINE in $ALL; do
   REF=${LINE%%=*}; PLATFORM=${LINE#*=}
   if [ $# -gt 0 ] && [[ ! " $* " == *" $REF "* ]]; then continue; fi
+  if [ -n "${ONLY_PLATFORM:-}" ] && [ "$ONLY_PLATFORM" != "$PLATFORM" ]; then continue; fi
   LOG="local/logs/build_${REF//\//_}.log"
   echo "== $REF ($PLATFORM)"
   if ! docker build --platform "$PLATFORM" -f "pipeline/images/$REF/Dockerfile" -t "$REF" . >"$LOG" 2>&1; then

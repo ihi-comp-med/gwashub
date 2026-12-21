@@ -1,0 +1,110 @@
+# Every automated test, on each pull request and each push to main. Needs no secrets.
+#   images: builds the pipeline images, each on a machine of its own platform. They are kept in GitHub's cache and
+#           built again only when pipeline/images changes (steps run the checked-out code, mounted over the image's copy)
+#   tests:  the pytest suite, on ARM64 as in production; the x86-64 images run under emulation
+#   mysql:  the tests that need a MySQL server
+#   infra:  the AWS stacks still build (nothing is deployed)
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  images:
+    name: Images (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+          - {arch: amd64, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: images-${{ matrix.arch }}.tar
+          key: images-v1-${{ hashFiles('pipeline/images/**', 'devtools/build_images.sh') }}-${{ matrix.arch }}
+          lookup-only: true
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12"}
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          ONLY_PLATFORM: linux/${{ matrix.arch }}
+        run: |
+          python -m venv .venv && .venv/bin/pip install -q pyyaml
+          ./devtools/build_images.sh
+          docker save -o "images-${{ matrix.arch }}.tar" $(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^[^/]+/[^/]+:latest$')
+
+  tests:
+    name: Tests (${{ matrix.name }})
+    needs: images
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: pipeline, paths: pipeline}
+          - {name: API, paths: api/tests/test_api.py}
+          - {name: other, paths: api/tests client devtools/tests --ignore=api/tests/test_api.py}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12", cache: pip}
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements.txt
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+        with: {platforms: amd64}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: images-arm64.tar
+          key: images-v1-${{ hashFiles('pipeline/images/**', 'devtools/build_images.sh') }}-arm64
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: images-amd64.tar
+          key: images-v1-${{ hashFiles('pipeline/images/**', 'devtools/build_images.sh') }}-amd64
+          fail-on-cache-miss: true
+      - name: Load the images
+        run: for a in arm64 amd64; do docker load -q -i "images-$a.tar" && rm "images-$a.tar"; done
+      - name: Check that every image is there (tests skip without them)
+        run: .venv/bin/python -c "from pipeline.runner.catalog import load_images; from pipeline.runner.executor import missing_local_images as m; import sys; sys.exit(' '.join(m(load_images())) or 0)"
+      - run: .venv/bin/python -m pytest ${{ matrix.paths }}
+        env:
+          GWASHUB_STEP_RUNNER: docker
+
+  mysql:
+    name: Tests (MySQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12", cache: pip}
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements.txt
+      - run: ./devtools/test_db.sh mysql-8.0 api/tests/test_mysql.py
+
+  infra:
+    name: Tests (AWS stacks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "infra/requirements.txt"}
+      - run: pip install -q -r infra/requirements.txt
+      - run: python -m pytest tests
+        working-directory: infra

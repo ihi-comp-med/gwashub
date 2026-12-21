@@ -98,6 +98,9 @@ local/               git-ignored: synthetic/ (fake data + resources), app/ (dev 
 GWASHUB_TEST_DB_URL=postgresql+psycopg://user:pw@localhost:5432/db .venv/bin/python -m pytest api/tests/test_api.py   # same API tests on Postgres
 ```
 
+GitHub runs all of these, plus the MySQL and AWS stack (`infra/tests`) tests, on every pull request and every push to `main`
+(`.github/workflows/tests.yml`).
+
 ## The step contract
 
 Every step (default or consortium, any language) is called as

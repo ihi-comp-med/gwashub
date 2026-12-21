@@ -110,6 +110,8 @@ def docker_command(image, command, workdir, args, env, name, writable=(), readab
     platform = _image_platforms().get(image)
     if platform:
         cmd += ["--platform", platform]
+    if sys.platform == "linux":  # there a mounted folder keeps its owner, so write to it as that user, not the image's
+        cmd += ["--user", f"{os.getuid()}:{os.getgid()}"]
     for m in dict.fromkeys(mounts):
         cmd += ["-v", m]
     for k, v in sorted(passed.items()):
