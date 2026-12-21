@@ -33,7 +33,7 @@ Outputs
   Artifacts     munge.log, ldsc.log   the two programs' own logs
 
 Verdict
-  warn   intercept above warn_intercept; LDSC missing from the image; munge or ldsc.py stopped or gave no intercept
+  warn   intercept above warn_intercept and more than two standard errors above 1; LDSC missing from the image; munge or ldsc.py stopped or gave no intercept
   pass   otherwise, including when it can't run (no reference for the ancestry, no rsIDs, no N). Never fails.
 
 Notes for whoever maintains this
@@ -165,12 +165,19 @@ def main():
     metrics = {"ran": True, "population": pop, **m}
     msg = (f"LDSC intercept {m['intercept']:.3f} (SE {m['intercept_se']:.3f}) from {m['n_snps']:,} HapMap 3 SNPs "
            f"(Pan-UKB {pop} LD scores); λGC {m['lambda_gc']}, mean χ² {m['mean_chisq']}.")
-    verdict = "pass"
-    messages = [msg]
-    if m["intercept"] > opts["warn_intercept"]:
-        verdict = "warn"
-        messages.append(f"Intercept above {opts['warn_intercept']}: inflation beyond polygenic signal (confounding or stratification).")
-    write_log(args.log, "ldsc", verdict, metrics, messages, artifacts)
+    if m["ratio"] is not None:
+        msg += f" Attenuation ratio {m['ratio']:.3f}" + (f" (SE {m['ratio_se']:.3f})." if m["ratio_se"] is not None else ".")
+    verdict, notes = judge(m, opts["warn_intercept"])
+    write_log(args.log, "ldsc", verdict, metrics, [msg, *notes], artifacts)
+
+
+def judge(m, limit):
+    """(verdict, messages): warn when the intercept is above the limit and more than two standard errors above 1."""
+    if m["intercept"] <= limit:
+        return "pass", []
+    if m["intercept_se"] is not None and m["intercept"] - 2 * m["intercept_se"] <= 1:
+        return "pass", [f"Intercept above {limit}, but too uncertain to judge (within two standard errors of 1)."]
+    return "warn", [f"Intercept above {limit}: inflation beyond polygenic signal (confounding or stratification)."]
 
 
 if __name__ == "__main__":

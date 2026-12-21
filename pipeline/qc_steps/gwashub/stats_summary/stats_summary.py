@@ -33,7 +33,7 @@ Outputs
 
 Verdict
   fail   lambda_GC above fail_lambda, or no usable P-values
-  warn   lambda_GC above warn_lambda or below low_lambda; more than warn_inconsistent_fraction of rows with P more
+  warn   lambda_GC below low_lambda (above warn_lambda it only adds a note); more than warn_inconsistent_fraction of rows with P more
          than 10-fold off the P implied by BETA/SE; median |BETA/SE| / |Z from P| outside 0.8 to 1.25; or (case/control)
          the SE ratio outside se_ratio_low to se_ratio_high
   pass   otherwise
@@ -109,9 +109,9 @@ def main():
     if lam > opts["fail_lambda"]:
         verdict = "fail"
         messages.append(f"λGC = {lam:.3f} is extreme: likely uncorrected stratification or a units problem.")
-    elif lam > opts["warn_lambda"]:
-        verdict = "warn"
-        messages.append(f"λGC = {lam:.3f} is above {opts['warn_lambda']}: possible inflation.")
+    elif lam > opts["warn_lambda"]:  # a note, not a warning: large studies of polygenic traits are often above it
+        messages.append(f"λGC = {lam:.3f} is above {opts['warn_lambda']}, as is usual in a large study of a polygenic trait. "
+                        "The LD score regression intercept shows whether it is confounding.")
     elif lam < opts["low_lambda"]:
         verdict = "warn"
         messages.append(f"λGC = {lam:.3f} is unusually low: check that P-values aren't over-corrected.")

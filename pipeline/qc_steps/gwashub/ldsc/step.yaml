@@ -5,7 +5,8 @@ narrative: >
   Runs the authors' LDSC software (bulik/ldsc, Python 2.7): munge_sumstats prepares the dataset (HapMap 3 SNPs, INFO and
   MAF limits), then LD score regression with the Pan-UK Biobank LD scores of the dataset's ancestry estimates the
   intercept, SNP heritability and ratio. An intercept near 1 means the inflation is polygenic signal; above the set
-  threshold it suggests confounding or population stratification, and the step warns.
+  threshold it suggests confounding or population stratification, and the step warns if it is also more than two standard
+  errors above 1.
 command: [python, ldsc.py]
 image: gwashub/ldsc
 default_on_fail: flag
@@ -17,7 +18,7 @@ optional_resources: [w_hm3.snplist,
 compute: {vcpus: 2, memory_gb: 16}
 params:
   - {key: warn_intercept, label: Warn above intercept, type: number, min: 1, max: 2, default: 1.1,
-     help: An intercept above this suggests confounding or population stratification}
+     help: "An intercept above this suggests confounding or population stratification. Warns only if it is also more than two standard errors above 1"}
   - {key: info_min, label: Minimum INFO (munge), type: number, min: 0, max: 1, default: 0.9, help: munge_sumstats.py --info-min}
   - {key: maf_min, label: Minimum MAF (munge), type: number, min: 0, max: 0.5, default: 0.01, help: munge_sumstats.py --maf-min}
   - {key: n_blocks, label: Jackknife blocks, type: integer, min: 2, max: 1000, default: 200, help: ldsc.py --n-blocks}

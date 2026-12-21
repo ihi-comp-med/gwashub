@@ -24,9 +24,13 @@ def test_null_lambda_near_one_and_lead_loci(tmp_path):
     assert (tmp_path / "artifacts" / "lead_loci.tsv").exists()
 
 
-def test_inflation_warns(tmp_path):
+def test_moderate_inflation_is_a_note_and_extreme_inflation_fails(tmp_path):
     log, _ = run_step("stats_summary", sumstats(inflation=1.3), {}, tmp_path)
-    assert log["verdict"] == "warn" and log["metrics"]["lambda_gc"] > 1.2
+    assert log["verdict"] == "pass" and log["metrics"]["lambda_gc"] > 1.2
+    assert any("LD score regression intercept" in m for m in log["messages"])
+    (tmp_path / "b").mkdir()
+    log, _ = run_step("stats_summary", sumstats(inflation=1.8), {}, tmp_path / "b")
+    assert log["verdict"] == "fail"
 
 
 def test_lambda_1000_maf_lambda_and_suggestive(tmp_path):
