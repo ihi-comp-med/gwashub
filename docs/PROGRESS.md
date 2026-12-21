@@ -52,7 +52,7 @@ drop in rows or an odd λ):
 | Wrong build declared | `harmonise_liftover`: 20,000 SNPs looked up in both FASTAs | warn, naming the build that fits |
 | MAF uploaded as EAF | `eaf_check`: agrees with 1000 Genomes only once folded to MAF | named |
 | A/T, C/G SNPs on the other strand | `eaf_check`: those SNPs differ far more often than the rest | warn; `filter` can remove them by MAF |
-| Effects on the linear 0/1 scale (BOLT-LMM, linear regression) or N wrong | `stats_summary`: median SE / SE expected from cases, controls, EAF (EasyQC's SE-N check), 0.4 to 2.5 | warn, naming which |
+| Effects on the linear 0/1 scale (BOLT-LMM, linear regression) or N wrong | `stats_summary`: median SE / SE expected from cases, controls, EAF (EasyQC's SE-N check), 0.6 to 1.6 | warn, naming which |
 | SE on another scale (e.g. of the OR) | `stats_summary`: median \|BETA/SE\| / Z from P outside 0.8 to 1.25 | warn |
 | Wrong ancestry declared | `eaf_check`: frequencies clearly closer to another 1000 Genomes population | warn, naming it |
 | Very rare variants in small cohorts | `filter`: minor allele count 2·MAF·N (EasyQC's cut-off 6) | removed when switched on (off by default) |

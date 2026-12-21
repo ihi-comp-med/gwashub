@@ -51,6 +51,8 @@ Notes for whoever maintains this
 - The expected SE assumes additive coding, Hardy-Weinberg proportions and, for log-odds, a small effect: the usual
   large-sample variance of a logistic regression coefficient. Covariates and imputation uncertainty push the observed
   SE up a little, so ratios of 1.0 to 1.2 are normal. Low-count variants are left out (MAF of at least 5%, INFO 0.9).
+  The ratio moves with the square root of a mistake in N, so the limits (0.6 to 1.6) are set to catch cases and
+  controls given five times too high or too low, which 0.4 to 2.5 let through.
 - Lead loci here are by distance only (the strongest variant, then the next more than clump_kb away). They give a
   count for the dataset's page; the LD-based loci of a meta-analysis come from _metalib/loci.py.
 """
@@ -63,7 +65,7 @@ from scipy import stats
 from _lib.common import artifact_dir, load_params, parse_args, read_working, step_params, write_log
 
 DEFAULTS = {"warn_lambda": 1.1, "fail_lambda": 1.5, "low_lambda": 0.9, "gws": 5e-8, "suggestive": 1e-5, "clump_kb": 500,
-            "warn_inconsistent_fraction": 0.01, "se_ratio_low": 0.4, "se_ratio_high": 2.5}
+            "warn_inconsistent_fraction": 0.01, "se_ratio_low": 0.6, "se_ratio_high": 1.6}
 
 
 def lead_loci(df, p_thresh, window):
@@ -145,7 +147,7 @@ def main():
         if ratio < opts["se_ratio_low"] or ratio > opts["se_ratio_high"]:
             verdict = "warn" if verdict == "pass" else verdict
             hint = ("effects look like they are on the linear 0/1 scale (as from BOLT-LMM or linear regression), not log-odds: "
-                    "convert them before uploading" if ratio < opts["se_ratio_low"] and phi and 0.5 < ratio / (phi * (1 - phi)) < 2
+                    "convert them before uploading" if ratio < opts["se_ratio_low"] and phi and 0.5 < ratio / (phi * (1 - phi)) < 1.6
                     else "N, cases or controls are understated, or effects are not log-odds" if ratio < opts["se_ratio_low"]
                     else "N, cases or controls are overstated, or SE is not that of log-odds")
             messages.append(f"SEs are {ratio:.2g} times what log-odds ratios would have with these cases, controls and EAF: {hint}.")

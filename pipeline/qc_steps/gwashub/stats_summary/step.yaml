@@ -20,6 +20,6 @@ params:
   - {key: warn_lambda, label: Warn above λGC, type: number, min: 1, max: 5, default: 1.1}
   - {key: fail_lambda, label: Fail above λGC, type: number, min: 1, max: 5, default: 1.5}
   - {key: clump_kb, label: Lead-locus window (kb), type: integer, min: 10, max: 10000, default: 500}
-  - {key: se_ratio_low, label: Warn below observed / expected SE, type: number, min: 0, max: 1, default: 0.4,
+  - {key: se_ratio_low, label: Warn below observed / expected SE, type: number, min: 0, max: 1, default: 0.6,
      help: "Case/control traits: the median of each SE divided by the SE a log-odds ratio would have with these cases, controls and EAF (about 1 when all is well)"}
-  - {key: se_ratio_high, label: Warn above observed / expected SE, type: number, min: 1, max: 100, default: 2.5}
+  - {key: se_ratio_high, label: Warn above observed / expected SE, type: number, min: 1, max: 100, default: 1.6}

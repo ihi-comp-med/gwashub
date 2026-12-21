@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 from scipy import stats
 
 from _lib.testing import run_step
@@ -73,6 +74,22 @@ def test_linear_scale_effects_and_wrong_n_warn(tmp_path):
     (tmp_path / "b").mkdir()
     log, _ = run_step("stats_summary", case_control(scale=4), {}, tmp_path / "b")  # N overstated 16-fold
     assert log["verdict"] == "warn" and any("overstated" in m for m in log["messages"])
+
+
+@pytest.mark.parametrize("cases, controls", [(5000, 15000), (10000, 10000), (1000, 99000)])
+@pytest.mark.parametrize("usual", [1.0, 1.2])  # the range of ratios in correct files
+@pytest.mark.parametrize("mistake, hint", [(5, "overstated"), (1 / 5, "understated")])
+def test_fivefold_wrong_sample_size_warns(tmp_path, cases, controls, usual, mistake, hint):
+    df = case_control(cases=cases, controls=controls, scale=usual)
+    df["ncase"], df["ncontrol"] = df["ncase"] * mistake, df["ncontrol"] * mistake
+    log, _ = run_step("stats_summary", df, {}, tmp_path)
+    assert log["verdict"] == "warn" and any(hint in m for m in log["messages"])
+
+
+@pytest.mark.parametrize("scale", [1.2, 1.4])  # usual, and poorly imputed (INFO about 0.5) with no INFO column
+def test_correct_sample_size_does_not_warn(tmp_path, scale):
+    log, _ = run_step("stats_summary", case_control(scale=scale), {}, tmp_path)
+    assert log["verdict"] == "pass"
 
 
 def test_quantitative_reports_the_implied_trait_sd(tmp_path):
