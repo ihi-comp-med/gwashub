@@ -117,10 +117,10 @@ def test_host_policy_is_tied_to_the_shared_host(template):
         if all(a.startswith("kms:") for a in actions):
             assert s["Condition"] == VIA_S3
         else:
-            assert {a.split(":")[0] for a in actions} <= {"s3", "batch", "sqs", "cognito-idp"}, actions
+            assert {a.split(":")[0] for a in actions} <= {"s3", "batch", "sqs", "logs", "cognito-idp"}, actions
             assert s["Condition"] == SOURCE_INSTANCE, actions
     by_service = {a.split(":")[0] for s in stmts for a in as_list(s["Action"])}
-    assert by_service == {"s3", "batch", "sqs", "cognito-idp", "kms"}
+    assert by_service == {"s3", "batch", "sqs", "logs", "cognito-idp", "kms"}
 
 
 def test_host_policy_grants_what_the_task_roles_had(template):
@@ -134,6 +134,7 @@ def test_host_policy_grants_what_the_task_roles_had(template):
     assert actions_for("batch") == {"batch:SubmitJob", "batch:TagResource", "batch:DescribeJobs", "batch:TerminateJob"}
     assert actions_for("sqs") == {"sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility",
                                   "sqs:GetQueueAttributes", "sqs:GetQueueUrl"}
+    assert actions_for("logs") == {"logs:CreateLogStream", "logs:PutLogEvents"}  # add lines, never read them
     assert actions_for("cognito-idp") == {"cognito-idp:AdminCreateUser"}
     assert actions_for("kms") == {"kms:Decrypt", "kms:DescribeKey", "kms:Encrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*"}
 
@@ -279,6 +280,65 @@ def test_images_env_lists_each_image_with_its_queues(template):
     for ref in PIPELINE_IMAGES:
         assert ref in text
     assert "meta_job_queue" in text
+
+
+# ---- read-only access for debugging ----
+
+DEBUG_ARN = "arn:aws:iam::222222222222:role/managed/SomeDeveloper"
+
+
+@pytest.fixture(scope="module")
+def debug_template() -> Template:
+    app = cdk.App(context=cdk_json_context())
+    cfg = dataclasses.replace(CFG, debug_principals=(DEBUG_ARN,))
+    return Template.from_stack(SharedHostStack(app, "Gwashub-example-Shared", cfg=cfg, pipeline_images=PIPELINE_IMAGES,
+                                               env=cdk.Environment(account=CFG.account, region=CFG.region)))
+
+
+def debug_role(template: Template) -> dict:
+    return {k: r["Properties"] for k, r in resources(template, "AWS::IAM::Role").items()
+            if r["Properties"].get("RoleName") == "gwashub-example-debug"}
+
+
+def test_no_debug_role_unless_someone_is_named(template):
+    assert debug_role(template) == {}
+
+
+def test_debug_role_trusts_only_the_named_arn(debug_template):
+    (role,) = debug_role(debug_template).values()
+    assert role["AssumeRolePolicyDocument"]["Statement"] == [
+        {"Action": "sts:AssumeRole", "Effect": "Allow", "Principal": {"AWS": DEBUG_ARN}}]
+    assert "ManagedPolicyArns" not in role and "Policies" not in role
+    assert set(debug_template.to_json()["Outputs"]) == OUTPUT_KEYS | {"OutDebugRole"}
+
+
+def test_debug_role_only_reads_and_reaches_no_data(debug_template):
+    (role_id,) = debug_role(debug_template)
+    attached = [r["Properties"] for r in resources(debug_template, "AWS::IAM::Policy").values()
+                if {"Ref": role_id} in r["Properties"].get("Roles", [])]
+    assert [p["PolicyName"] for p in attached] == ["gwashub-example-debug"]
+    stmts = attached[0]["PolicyDocument"]["Statement"]
+    assert {a for s in stmts for a in as_list(s["Action"])} == {
+        "logs:FilterLogEvents", "logs:GetLogEvents", "logs:DescribeLogStreams",
+        "batch:ListJobs", "batch:DescribeJobs", "batch:DescribeJobQueues", "batch:DescribeJobDefinitions",
+        "batch:DescribeComputeEnvironments", "sqs:GetQueueAttributes", "sqs:GetQueueUrl",
+        "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents", "cloudformation:DescribeStackResources",
+        "cloudformation:ListStackResources"}
+    for s in stmts:
+        if as_list(s["Resource"]) == ["*"]:  # only Batch, which can't be limited to some jobs
+            assert all(a.startswith("batch:") for a in as_list(s["Action"]))
+            assert s["Condition"] == {"StringEquals": {"aws:RequestedRegion": "us-east-1"}}
+
+
+@pytest.mark.parametrize("bad", ["arn:aws:sts::222222222222:assumed-role/SomeDeveloper/me", "arn:aws:iam::222222222222:root", "*"])
+def test_debug_principals_must_be_a_role_or_user(bad):
+    with pytest.raises(ValueError, match="debug_principals"):
+        dataclasses.replace(CFG, debug_principals=(bad,))
+
+
+def test_debug_principals_is_a_tuple():
+    with pytest.raises(ValueError, match="not one string"):
+        dataclasses.replace(CFG, debug_principals=DEBUG_ARN)
 
 
 # ---- infra/app.py ----

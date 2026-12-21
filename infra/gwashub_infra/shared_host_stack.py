@@ -2,7 +2,8 @@
 
 One stack, Gwashub-<name>-Shared. It creates only what those hosts can't supply: the file store (KMS key and three
 buckets), Cognito sign-in, Batch and the job-events queue, the secrets, a policy on the host's existing instance role,
-two public subnets for Batch in the existing VPC, and one inbound rule on the host's security group. No VPC, NAT
+two public subnets for Batch in the existing VPC, one inbound rule on the host's security group and, if the configuration
+names anyone for it, a read-only role for debugging. No VPC, NAT
 gateway, database, load balancer, container service or website bucket: the host runs the API and worker, the proxy
 serves the site, and the database is the existing MySQL server.
 
@@ -109,12 +110,38 @@ class SharedHostStack(cdk.Stack):
                 actions=["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes",
                          "sqs:GetQueueUrl"],
                 resources=[jobs.events_queue.queue_arn], conditions=on_host),
+            # The API's and worker's logs, copied from the host's journal (infra/shared_host/gwashub_logs.py)
+            iam.PolicyStatement(actions=["logs:CreateLogStream", "logs:PutLogEvents"], resources=[log_group.log_group_arn],
+                                conditions=on_host),
             # The admin commands (devtools/aws_admin.sh) invite users.
             iam.PolicyStatement(actions=["cognito-idp:AdminCreateUser"], resources=[signin.pool.user_pool_arn], conditions=on_host),
             iam.PolicyStatement(
                 actions=["kms:Decrypt", "kms:DescribeKey", "kms:Encrypt", "kms:ReEncrypt*", "kms:GenerateDataKey*"],
                 resources=[files.key.key_arn],
                 conditions={"StringEquals": {"kms:ViaService": f"s3.{cfg.region}.amazonaws.com"}}))
+
+        # ---------- read-only access for debugging ----------
+        # For developers who don't deploy: logs, job status, message counts and what the stack made. No S3, KMS, Secrets
+        # Manager, database or Cognito, so no data files and no way in to the site, and nothing that changes anything.
+        debug_role = None
+        if cfg.debug_principals:
+            debug_role = iam.Role(self, "DebugRole", role_name=f"gwashub-{n}-debug", max_session_duration=cdk.Duration.hours(1),
+                                  description=f"GWASHub {n}: read-only access to logs and job status, for debugging",
+                                  assumed_by=iam.CompositePrincipal(*(iam.ArnPrincipal(a) for a in cfg.debug_principals)))
+            iam.Policy(self, "DebugPolicy", policy_name=f"gwashub-{n}-debug", roles=[debug_role], statements=[
+                iam.PolicyStatement(actions=["logs:FilterLogEvents", "logs:GetLogEvents", "logs:DescribeLogStreams"],
+                                    resources=[log_group.log_group_arn]),
+                # Batch's list and describe actions can't be limited to some jobs: they show every one in the account and region.
+                iam.PolicyStatement(actions=["batch:ListJobs", "batch:DescribeJobs", "batch:DescribeJobQueues",
+                                             "batch:DescribeJobDefinitions", "batch:DescribeComputeEnvironments"],
+                                    resources=["*"], conditions={"StringEquals": {"aws:RequestedRegion": cfg.region}}),
+                # How many messages wait, not the messages
+                iam.PolicyStatement(actions=["sqs:GetQueueAttributes", "sqs:GetQueueUrl"],
+                                    resources=[jobs.events_queue.queue_arn, jobs.events_dlq.queue_arn]),
+                iam.PolicyStatement(actions=["cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents",
+                                             "cloudformation:DescribeStackResources", "cloudformation:ListStackResources"],
+                                    resources=[self.format_arn(service="cloudformation", resource="stack",
+                                                               resource_name=f"{self.stack_name}/*")])])
 
         # ---------- outputs: the values for the host's env file ----------
         outputs = {
@@ -130,5 +157,7 @@ class SharedHostStack(cdk.Stack):
             "SessionSecret": f"gwashub/{n}/session", "CognitoClientSecret": f"gwashub/{n}/cognito-client",
             "DbSecret": f"gwashub/{n}/db", "LogGroup": log_group.log_group_name,
         }
+        if debug_role:
+            outputs["DebugRole"] = debug_role.role_arn
         for k, v in outputs.items():
             cdk.CfnOutput(self, f"Out{k}", value=v)

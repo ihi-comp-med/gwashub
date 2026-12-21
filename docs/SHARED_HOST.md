@@ -50,7 +50,8 @@ rights in the Broad AWS account. The environment is called `broad` below; its se
 | QC runs and meta-analyses | AWS Batch on EC2 as in `docs/AWS_FULL.md`: Graviton and x86-64 queues `gwashub-broad` and `gwashub-broad-x86` (Spot), meta-analyses on On-Demand (`-ondemand`, `-ondemand-x86`), scaling to zero. In **public subnets the stack makes in the existing VPC**, with public IPs (the VPC has no NAT gateway) |
 | Job events | EventBridge to SQS (with a dead-letter queue) to the worker |
 | Pipeline images | ECR repositories `gwashub-images/<owner>/<image>` in the Broad account, made by the deploy; job definitions pinned by digest. There is no `gwashub/app` image: the API runs from a virtualenv |
-| Logs | Batch jobs: CloudWatch log group `/gwashub/broad/app`. API and worker: journald on the host |
+| Logs | CloudWatch log group `/gwashub/broad/app`: Batch jobs, and the API and worker, whose logs a third small systemd unit, `gwashub-logs`, copies from journald on the host |
+| Debugging | Optional: a read-only IAM role, `gwashub-broad-debug`, for the people named in `debug_principals` (see "Read-only access for debugging") |
 | Secrets | Secrets Manager: `gwashub/broad/session`, `gwashub/broad/cognito-client`, `gwashub/broad/db`. Each one's resource policy denies the host's role |
 
 The stack is `Gwashub-broad-Shared` (`infra/gwashub_infra/shared_host_stack.py`). It creates no VPC, NAT gateway, database,
@@ -62,13 +63,13 @@ policy**, `gwashub-broad-host`, to the host's existing instance role (see "One-o
 
 | Path | What |
 |---|---|
-| user `gwashub` | No login shell. Owns everything below; runs both services |
+| user `gwashub` | No login shell. Owns everything below; runs the services |
 | `/opt/gwashub/releases/<tag>` | One folder per deploy, named `<UTC yyyymmdd-hhmmss>-<git short sha>`: the committed code, the built website (`web/`) and a virtualenv (`.venv/`), about 1 GB. The current release and the 2 before it are kept, so there are 4 (about 4 GB) during a deploy, until the oldest is removed |
 | `/opt/gwashub/current` | Symlink to the live release |
 | `/opt/gwashub/data` | Scratch space, home and plot cache for the services |
 | `/opt/gwashub/rds-global-bundle.pem` | The RDS CA bundle the database connection verifies against |
 | `/etc/gwashub/env` | The settings and secrets (0600, owner `gwashub`), written by every deploy |
-| `/etc/systemd/system/gwashub-api.service`, `gwashub-worker.service` | The units, written by every deploy: `Restart=always`, `MemoryMax` and `CPUQuota` from `config.py`, `ProtectHome`, `ProtectSystem=full`, `PrivateTmp`. The API listens on the host's private IP only, and believes `X-Forwarded-*` headers only from the nginx machine |
+| `/etc/systemd/system/gwashub-api.service`, `gwashub-worker.service`, `gwashub-logs.service` | The units, written by every deploy: `Restart=always`, `MemoryMax` and `CPUQuota` from `config.py`, `ProtectHome`, `ProtectSystem=full`, `PrivateTmp`. The API listens on the host's private IP only, and believes `X-Forwarded-*` headers only from the nginx machine |
 
 ## The facts to collect
 
@@ -297,10 +298,10 @@ git status --porcelain      # must print nothing
 | 5 | Infrastructure | `cdk deploy Gwashub-broad-Shared`; saves the outputs in `infra/cdk-outputs-broad.json` (git-ignored). Creates the service-linked roles ECS, Batch and Spot need (a no-op once they exist). The stack deploys with your own AWS credentials through one private bucket, `gwashub-broad-deploy-<account>-us-east-1`, made the first time: the account needs no `cdk bootstrap`, and gets none of its roles |
 | 6 | The release | `git archive HEAD` and the built site, over SSH, into `/opt/gwashub/releases/<tag>`; a virtualenv from `images/app/requirements.txt` |
 | 7 | The env file | `shared_host.py render-env` (reads the stack outputs and the three secrets); written to `/etc/gwashub/env` over stdin |
-| 8 | The units | `shared_host.py render-unit` for `api` and `worker`; `daemon-reload` and `enable` |
+| 8 | The units | `shared_host.py render-unit` for `api`, `worker` and `logs`; `daemon-reload` and `enable` |
 | 9 | Migrations | `python -m gwashub_api.migrate` from the new release |
-| 10 | Switch | `current` now points at the new release; both services restart, and the deploy waits until both are up and `/api/health` answers on the host |
-| 11 | Limits | `shared_host.py limits-ok`: the memory limit is actually in force for both units |
+| 10 | Switch | `current` now points at the new release; the services restart, and the deploy waits until the API and worker are up and `/api/health` answers on the host. If `gwashub-logs` doesn't start it only warns |
+| 11 | Limits | `shared_host.py limits-ok`: the memory limit is actually in force for all three units |
 | 12 | The site | `shared_host.py check-site`: `/api/health` answers through nginx, `/api/auth/mode` says `cognito`, and `/api/auth/users` and `/api/auth/login` do **not** answer |
 | 13 | Old releases | Keeps the new one and 2 before it; deletes the rest |
 
@@ -384,7 +385,7 @@ infra/.venv/bin/python -m pytest infra/tests
 | Command | What it does |
 |---|---|
 | `render-env broad` | The env file, on screen only. **It holds secrets**: don't paste it anywhere or redirect it to a file |
-| `render-unit broad api` (or `worker`) | A systemd unit |
+| `render-unit broad api` (or `worker`, `logs`) | A systemd unit |
 | `render-nginx broad --cert P --key P` | The nginx server block |
 | `check-site broad` | The site is healthy, says its sign-in is Cognito's (`/api/auth/mode`), and the dev sign-in is not there. Needs your laptop to reach `site_url` |
 | `preflight broad` | The AWS account and the clean tree |
@@ -440,6 +441,10 @@ them again without uploading anything.
 
 **Logs.**
 
+- API and worker, without a login on the host: CloudWatch Logs, log group `/gwashub/broad/app`, streams `host-api` and `host-worker`.
+  `gwashub-logs` copies them from the journal every few seconds, with sign-in codes and link tokens removed. They can hold user emails and file names:
+  treat them as confidential. If they stop arriving, look at `sudo journalctl -u gwashub-logs` on the host.
+- Which code is live: each start of the API and worker logs `GWASHub release releases/<UTC time>-<git sha>`.
 - On the host: `sudo journalctl -u gwashub-api -u gwashub-worker` (add `-f` to follow, `--since "1 hour ago"`). Migrations log there too.
   `sudo systemctl status gwashub-api gwashub-worker` shows whether they are up.
 - Batch jobs: CloudWatch Logs, log group `/gwashub/broad/app`, streams `batch-<owner>-<image>/…`. Batch jobs themselves are under Batch, Jobs, queues `gwashub-broad`,
@@ -476,6 +481,43 @@ With `IfExists` a request that doesn't carry the key passes, and one that carrie
 test that pins the condition (`infra/tests/test_shared_host_stack.py`), run the infra tests (below), deploy, and **record why** in a comment next to the statement
 and in this guide. Leave every other statement as it is.
 
+## Read-only access for debugging
+
+So that a developer can find a problem without a login on the host, name their IAM role or user in `SHARED_HOSTS["broad"]` and deploy:
+
+```python
+    debug_principals=("arn:aws:iam::<their account>:role/<path and name>",),
+```
+
+The stack then makes the role `gwashub-broad-debug` (output `OutDebugRole`), which only those ARNs can take. Give the role's whole ARN, with its path;
+anyone who can use that role gets this access. Empty the setting and deploy to take the access away.
+
+| Can | Can't |
+|---|---|
+| Read the log group `/gwashub/broad/app` | Read or change any file in S3, or use the KMS key |
+| List and describe Batch jobs, queues, definitions and compute environments. AWS can't limit this to GWASHub's: it shows **every Batch job in the account in us-east-1**, commands and settings included | Submit or stop jobs |
+| See how many messages wait in the job-events queue and its dead-letter queue | Read the messages |
+| Describe the stack `Gwashub-broad-Shared` | Change it; read secrets; reach the database, the host or the user pool |
+
+The developer adds a profile to `~/.aws/config` (their own account must also let them call `sts:AssumeRole` on the role):
+
+```ini
+[profile gwashub-broad-debug]
+role_arn = arn:aws:iam::<broad account>:role/gwashub-broad-debug
+source_profile = <their own profile>
+region = us-east-1
+```
+
+```bash
+export AWS_PROFILE=gwashub-broad-debug
+aws logs tail /gwashub/broad/app --since 1h                                             # everything
+aws logs tail /gwashub/broad/app --since 1h --log-stream-name-prefix host-api           # the API only
+aws logs tail /gwashub/broad/app --since 30d --filter-pattern '"GWASHub release"'       # which code is live
+aws batch list-jobs --job-queue gwashub-broad --job-status FAILED
+aws batch describe-jobs --jobs <job ID>                                                 # why it stopped, and its log stream
+aws cloudformation describe-stacks --stack-name Gwashub-broad-Shared
+```
+
 ## What the host's role can do
 
 The inline policy `gwashub-broad-host` gives the shared role what the ECS task roles have in the three-stack deployment. Every statement
@@ -486,6 +528,7 @@ except KMS requires the call to come from the shared host's instance:
 | S3 | Read, write and delete in GWASHub's three buckets, and list them |
 | Batch | `SubmitJob` and `TagResource` on GWASHub's four queues and on job definitions named `gwashub-broad-*` (the account is shared, so the prefix matters); `DescribeJobs` on all jobs (read only); `TerminateJob` on `job/*` in the account |
 | SQS | Receive and delete on GWASHub's events queue |
+| CloudWatch Logs | Create streams and add lines in `/gwashub/broad/app`; not read them |
 | Cognito | `AdminCreateUser` on the `gwashub-broad` user pool (the invite commands) |
 | KMS | Encrypt and decrypt with GWASHub's key, **only through S3** (`kms:ViaService`): S3 calls KMS for the caller, and the instance condition may not reach those calls |
 | Secrets Manager | Nothing; and each of GWASHub's three secrets denies the role every Secrets Manager action in its own resource policy, which wins over an allow from any other policy on the role |
@@ -512,7 +555,7 @@ Dropped:
 - Separate accounts for dev and prod, and a second (QA) environment.
 - GWASHub-specific database backups: it relies on the MySQL server's own. The deploy doesn't snapshot anything.
 - The database browsing tunnel and read-only user, and hibernating.
-- Containers for the API and worker: they run in a virtualenv under systemd, with journald for logs.
+- Containers for the API and worker: they run in a virtualenv under systemd, with journald for logs (copied to CloudWatch).
 
 The rest of `docs/PRODUCTION_ROADMAP.md` (information-governance sign-off, SES for invitations, isolating consortium steps) applies here as much as to the other deployment.
 
@@ -545,7 +588,7 @@ aws resourcegroupstaggingapi get-resources --tag-filters Key=project,Values=gwas
 
 To remove it all (**not tried yet**; it deletes data, so take what you need first):
 
-1. Stop the services: `sudo systemctl disable --now gwashub-api gwashub-worker` on the host.
+1. Stop the services: `sudo systemctl disable --now gwashub-api gwashub-worker gwashub-logs` on the host.
 2. Delete the stack: `aws cloudformation delete-stack --stack-name Gwashub-broad-Shared --region us-east-1`. The host's policy and
    the API port rule go with it. Six things are **kept**: the three data buckets, the encryption key, the log group and the Cognito
    user pool (which also has deletion protection on). Each must be emptied or deleted by hand if you want it gone.

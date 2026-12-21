@@ -24,9 +24,11 @@ HOST_IP=$(cfg host_private_ip)
 API_PORT=$(cfg api_port)
 PREFIX=/opt/gwashub
 
-# restart_and_wait: restart both units, then wait (about 60 s) until both are active and the API answers on the host's own
+# restart_and_wait: restart the units, then wait (about 60 s) until the API and worker are active and the API answers on the host's own
 # address. systemd calls a service active before uvicorn listens, so the site check must not run before this returns.
 restart_and_wait() {
+  # The log copier first, so it sees them start. The site doesn't need it: a problem there never fails a deploy.
+  remote sudo systemctl restart gwashub-logs || echo "  warning: gwashub-logs did not start: the API's and worker's logs stay on the host only" >&2
   remote sudo systemctl restart gwashub-api gwashub-worker
   remote sudo bash -s -- "$HOST_IP" "$API_PORT" <<'EOF'
 ip=$1 port=$2
@@ -193,13 +195,13 @@ unset ENV_FILE
 echo "  /etc/gwashub/env written"
 
 echo "== 8. systemd units"
-for kind in api worker; do
+for kind in api worker logs; do
   UNIT=$(shared_host render-unit "$ENV_NAME" "$kind")
   [ -n "$UNIT" ] || die "render-unit $kind printed nothing"
   printf '%s\n' "$UNIT" | remote sudo tee "/etc/systemd/system/gwashub-$kind.service" >/dev/null
 done
 remote sudo systemctl daemon-reload
-remote sudo systemctl enable gwashub-api gwashub-worker
+remote sudo systemctl enable gwashub-api gwashub-worker gwashub-logs
 
 echo "== 9. database migrations (from the new release)"
 remote sudo -u gwashub "$RELEASE_DIR/infra/shared_host/gwashub-run" python -m gwashub_api.migrate
@@ -210,8 +212,8 @@ LIVE=1  # from here a failure prints the rollback command
 restart_and_wait
 
 echo "== 11. memory limits"
-remote sudo systemctl show gwashub-api gwashub-worker -p MemoryMax | shared_host limits-ok "$ENV_NAME"
-echo "  in force for both units"
+remote sudo systemctl show gwashub-api gwashub-worker gwashub-logs -p MemoryMax | shared_host limits-ok "$ENV_NAME"
+echo "  in force for all three units"
 
 echo "== 12. the site"
 shared_host check-site "$ENV_NAME"

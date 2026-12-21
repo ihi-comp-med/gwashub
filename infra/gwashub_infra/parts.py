@@ -122,6 +122,7 @@ class Jobs:
     job_defs: dict[str, batch.EcsJobDefinition]
     images_env: str  # JSON for the GWASHUB_IMAGES setting: each pipeline image's URI, job definition and queues
     events_queue: sqs.Queue
+    events_dlq: sqs.Queue
 
 
 def batch_jobs(scope: Construct, cfg, *, vpc: ec2.IVpc, subnets: ec2.SubnetSelection,
@@ -212,7 +213,7 @@ def batch_jobs(scope: Construct, cfg, *, vpc: ec2.IVpc, subnets: ec2.SubnetSelec
         detail={"jobQueue": [q.job_queue_arn for q in queues], "status": ["RUNNABLE", "STARTING", "RUNNING", "SUCCEEDED", "FAILED"]}))
     rule.add_target(targets.SqsQueue(events_queue))
     return Jobs(job_role=job_role, queues=queues, job_queue=job_queue, job_defs=job_defs, images_env=images_env,
-                events_queue=events_queue)
+                events_queue=events_queue, events_dlq=dlq)
 
 
 def uploads_cors(scope: Construct, uploads: s3.IBucket, site_url: str) -> None:

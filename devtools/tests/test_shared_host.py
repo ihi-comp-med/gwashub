@@ -339,6 +339,24 @@ def test_worker_unit_differs_from_api_unit_only_where_the_brief_says():
     assert differing == ["Description", "ExecStart", "MemoryMax", "CPUQuota"]
 
 
+def test_api_and_worker_log_their_release_at_each_start():
+    line = "ExecStartPre=/bin/sh -c 'echo \"GWASHub release $$(readlink /opt/gwashub/current)\"'\n"
+    assert line in sh.render_unit("api", CFG) and line in sh.render_unit("worker", CFG)
+
+
+def test_render_unit_logs():
+    unit = sh.render_unit("logs", CFG)
+    exec_start = next(line for line in unit.splitlines() if line.startswith("ExecStart="))
+    assert "gwashub-run" not in unit  # it isn't given the settings, so not the secrets either
+    assert exec_start.endswith("gwashub_logs.py --region us-east-1 --group /gwashub/example/app --state /opt/gwashub/data/logs.cursor")
+    assert "SupplementaryGroups=systemd-journal\n" in unit and "MemoryMax=192M\n" in unit and "User=gwashub\n" in unit
+    # a rollback to a release from before this service: not started, rather than failing over and over
+    assert unit.index("ConditionPathExists=/opt/gwashub/current/infra/shared_host/gwashub_logs.py\n") < unit.index("[Service]")
+    assert (ROOT / "infra" / "shared_host" / "gwashub_logs.py").exists()
+    for kind in ("api", "worker"):
+        assert "systemd-journal" not in sh.render_unit(kind, CFG)
+
+
 def test_render_unit_needs_single_nginx_address():
     import dataclasses
     for cidr in ("10.0.0.0/24", "10.0.0.12", "10.0.0.12/31", "not-an-address/32"):
