@@ -422,7 +422,7 @@ done"""
 # --------------------------------------------------------------------------------------
 # Traits and summary statistics
 # --------------------------------------------------------------------------------------
-def make_trait(rng, variants, n_loci=18, effect_sd=0.07):
+def make_trait(rng, variants, n_loci=18, effect_sd=0.14):
     """True per-variant log-OR: causal variants + decaying LD-ish neighbours."""
     beta = np.zeros(len(variants))
     hot = np.where(variants["hotspot"].to_numpy() & variants["pos38"].notna().to_numpy())[0]
@@ -438,7 +438,7 @@ def make_trait(rng, variants, n_loci=18, effect_sd=0.07):
     pos = variants["pos37"].to_numpy()
     for c in causal:
         b = rng.normal(0, effect_sd)
-        b = np.sign(b) * max(abs(b), 0.03)
+        b = np.sign(b) * max(abs(b), 0.06)
         near = np.where((chr_arr == chr_arr[c]) & (np.abs(pos - pos[c]) < 400_000))[0]
         for j in near:
             r = np.exp(-abs(pos[j] - pos[c]) / 40_000) * (1 if j == c else rng.uniform(0.6, 1.0))
@@ -487,7 +487,7 @@ def simulate(cohort: Cohort, variants, true_beta):
     b_true = true_beta[keep]
     f = v[f"af_{cohort.ancestry}"].to_numpy()
     n_eff = 4 / (1 / cohort.n_cases + 1 / cohort.n_controls)
-    se = 1 / np.sqrt(n_eff * 2 * f * (1 - f) * 0.25 * 4)  # rough log-OR SE
+    se = 1 / np.sqrt(n_eff / 4 * 2 * f * (1 - f))  # log-OR SE: 1 / sqrt(N x case fraction x control fraction x 2f(1 - f))
     beta = rng.normal(b_true, se)
     if cohort.inflation != 1.0:  # inflate test statistics around the truth
         beta = b_true + (beta - b_true) * np.sqrt(cohort.inflation)
