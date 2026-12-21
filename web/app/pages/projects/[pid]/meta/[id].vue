@@ -59,7 +59,7 @@ const HELP = {
   covered: 'How many of the lead loci (their lead SNP) this dataset has. Low coverage can mean a different genotyping or imputation panel, or a problem such as the wrong genome build.',
   direction: 'Of the lead loci this dataset has, the share where its effect points the same way as the meta-analysis. Well below 100% suggests swapped effect and other alleles.',
   outliers: "Lead loci where this dataset's effect differs from the pooled effect by more than 3 of its own standard errors: the datasets driving heterogeneity.",
-  lambda: 'Genomic inflation of the cleaned file: median χ² over its expected value. Above about 1.1, check for inflation.',
+  lambda: 'Genomic inflation of the cleaned file: median χ² over its expected value. Often above 1.1 in large studies of polygenic traits: the LDSC intercept shows whether that is confounding.',
   ldsc: 'LD score regression intercept from QC: near 1 means inflation is polygenic signal; well above 1 points to confounding or stratification.',
   qc: 'QC status of the dataset; a warning icon lists the QC steps that warned on the run used here.',
 }
@@ -275,11 +275,11 @@ const num = (x: any, d = 4) => x === '' || x == null || Number.isNaN(Number(x)) 
                 </Column>
                 <Column header-class="as-written">
                   <template #header><span>λGC <i v-tooltip.top="HELP.lambda" class="pi pi-info-circle hint" /></span></template>
-                  <template #body="{ data }"><span :class="{ warnv: data.lambda_gc > 1.1 }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</span></template>
+                  <template #body="{ data }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</template>
                 </Column>
                 <Column>
                   <template #header><span>LDSC intercept <i v-tooltip.top="HELP.ldsc" class="pi pi-info-circle hint" /></span></template>
-                  <template #body="{ data }"><span :class="{ warnv: data.ldsc_intercept > 1.1 }">{{ data.ldsc_intercept == null ? '–' : Number(data.ldsc_intercept).toFixed(3) }}</span></template>
+                  <template #body="{ data }"><span :class="{ warnv: isInflated(data) }">{{ data.ldsc_intercept == null ? '–' : Number(data.ldsc_intercept).toFixed(3) }}</span></template>
                 </Column>
                 <Column>
                   <template #header><span>QC <i v-tooltip.top="HELP.qc" class="pi pi-info-circle hint" /></span></template>

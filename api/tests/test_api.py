@@ -823,6 +823,7 @@ def test_meta_analysis(client, synth_small):
     upload(client, synth_small, synth_small["manifest"][2])
     cands = client.get("/api/projects/hermes3/meta/candidates").json()
     eligible = [c["id"] for c in cands if c["eligible"] and c["status"] in ("passed", "review")]
+    assert all({"lambda_gc", "ldsc_intercept", "ldsc_intercept_se"} <= set(c) for c in cands)  # the page judges inflation by the intercept
     assert len(eligible) >= 3
     assert client.post("/api/projects/hermes3/meta", json={"name": "x", "dataset_ids": eligible}).status_code == 403
 

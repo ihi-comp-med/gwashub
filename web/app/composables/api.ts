@@ -80,6 +80,11 @@ export const fmtSize = (b?: number) => !b ? '–' : b > 1e9 ? `${(b / 1e9).toFix
 export const fmtP = (p?: number | null) => p == null ? '–' : p < 1e-3 ? p.toExponential(1) : p.toFixed(3)
 export const initials = (n: string) => n.split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase()
 
+/** Inflation beyond polygenic signal, as the QC step judges it by default: an LD score regression intercept above 1.1
+ *  and more than two standard errors above 1. λGC alone is no guide: large studies of polygenic traits are above 1.1. */
+export const isInflated = (d: { ldsc_intercept?: number | null, ldsc_intercept_se?: number | null }) =>
+  (d.ldsc_intercept ?? 0) > 1.1 && d.ldsc_intercept! - 2 * (d.ldsc_intercept_se ?? 0) > 1
+
 /** Headline QC metrics (keys match the API's `qc` object), for the datasets table and the dataset panel. */
 export const QC_COLUMNS = [
   { key: 'lambda_gc', label: 'λGC', digits: 3, help: 'Genomic inflation: median χ² / 0.455' },

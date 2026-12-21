@@ -137,11 +137,13 @@ def candidates(project_id: str, user: User = Depends(current_user), db: Session 
     for ds in db.scalars(select(Dataset).where(Dataset.project_id == project_id).order_by(Dataset.phenotype, Dataset.ancestry, Dataset.cohort)):
         run = jobs.latest_completed_run(ds)
         stats = next((s for s in (run.result or {}).get("steps", []) if s["key"] == "gwashub/stats_summary"), {}) if run else {}
+        qc = qc_metrics(run)
         out.append({"id": ds.id, "cohort": ds.cohort, "phenotype": ds.phenotype, "ancestry": ds.ancestry, "sex": ds.sex,
                     "status": ds.status, "n_cases": ds.n_cases, "n_controls": ds.n_controls, "n_total": ds.n_total,
                     "trait_type": services.trait_type(ds.project, ds.phenotype), "eligible": run is not None,
                     "rows": ((run.result or {}).get("outputs") or {}).get("rows") if run else None,
-                    "lambda_gc": (stats.get("metrics") or {}).get("lambda_gc")})
+                    "lambda_gc": (stats.get("metrics") or {}).get("lambda_gc"),
+                    "ldsc_intercept": qc.get("ldsc_intercept"), "ldsc_intercept_se": qc.get("ldsc_intercept_se")})
     return out
 
 
@@ -185,7 +187,8 @@ def meta_view(db, ma: MetaAnalysis, detail=False):
             v["datasets"].append({"id": d.id, "cohort": d.cohort, "phenotype": d.phenotype, "ancestry": d.ancestry, "sex": d.sex,
                                   "status": d.status, "n_cases": d.n_cases, "n_controls": d.n_controls, "n_total": d.n_total,
                                   "trait_type": services.trait_type(d.project, d.phenotype),
-                                  "ldsc_intercept": qc_metrics(run).get("ldsc_intercept") if run else None,
+                                  "ldsc_intercept": qc_metrics(run).get("ldsc_intercept"),
+                                  "ldsc_intercept_se": qc_metrics(run).get("ldsc_intercept_se"),
                                   "qc_warnings": warned})
     return v
 

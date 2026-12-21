@@ -74,7 +74,7 @@ async function saveDefaults() {
 }
 function resetDefaults() { if (settingsResp.value) Object.assign(s, JSON.parse(JSON.stringify(settingsResp.value.settings))) }
 const methodSummary = (a: any) => [a.method?.title ?? a.settings.method, a.settings.params?.model ?? a.settings.params?.scheme].filter(Boolean).join(', ')
-const inflated = computed(() => selected.value.filter(c => (c.lambda_gc ?? 0) > 1.1))
+const inflated = computed(() => selected.value.filter(isInflated))
 const statusChoices = [{ l: 'Passed QC', v: 'passed' }, { l: 'For review', v: 'review' }]
 const statusSev = (st: string) => ({ completed: 'success', running: 'info', queued: 'secondary', failed: 'danger', stopped: 'secondary' } as any)[st]
 async function stopMeta(a: any) {
@@ -124,7 +124,8 @@ async function stopMeta(a: any) {
               <template v-else>{{ data.n_cases?.toLocaleString() }} / {{ data.n_controls?.toLocaleString() }}</template>
             </template></Column>
             <Column header="Variants"><template #body="{ data }">{{ data.rows?.toLocaleString() ?? '–' }}</template></Column>
-            <Column header="λGC" header-class="as-written"><template #body="{ data }"><span :class="{ warnv: data.lambda_gc > 1.1 }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</span></template></Column>
+            <Column header="λGC" header-class="as-written"><template #body="{ data }">{{ data.lambda_gc?.toFixed(3) ?? '–' }}</template></Column>
+            <Column header="LDSC intercept"><template #body="{ data }"><span :class="{ warnv: isInflated(data) }">{{ data.ldsc_intercept?.toFixed(3) ?? '–' }}</span></template></Column>
             <Column header="QC">
               <template #body="{ data }">
                 <Tag :value="STATUS_META[data.status as DatasetStatus].label" :severity="STATUS_META[data.status as DatasetStatus].severity" />
@@ -146,7 +147,7 @@ async function stopMeta(a: any) {
           <h4 v-if="method?.params?.length" class="h4">{{ method.title }} parameters</h4>
           <ParamForm v-if="method" v-model="methodParams" :schema="method.params" id-prefix="mp" />
           <Message v-if="inflated.length && hasGc && !methodParams.genomic_control" severity="warn" :closable="false" size="small" class="gcwarn">
-            {{ inflated.map(c => `${c.cohort} (λGC ${c.lambda_gc.toFixed(2)})`).join(', ') }} {{ inflated.length > 1 ? 'are' : 'is' }} inflated: consider genomic control, or excluding {{ inflated.length > 1 ? 'them' : 'it' }}.
+            {{ inflated.map(c => `${c.cohort} (LDSC intercept ${c.ldsc_intercept.toFixed(2)})`).join(', ') }} {{ inflated.length > 1 ? 'show' : 'shows' }} inflation beyond polygenic signal: consider genomic control, or excluding {{ inflated.length > 1 ? 'them' : 'it' }}.
           </Message>
 
           <h3 class="h3 step" data-tour="meta-post">3. Post-processing <span class="muted small">(lead loci and heterogeneity flags; the same whichever method runs)</span></h3>
