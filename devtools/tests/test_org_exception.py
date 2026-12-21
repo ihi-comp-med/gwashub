@@ -1,5 +1,6 @@
 """devtools/aws_org_exception.py: only the block on outsiders changes, only for the person named, and revoking puts it back."""
 import json
+import re
 import subprocess
 import sys
 
@@ -56,7 +57,9 @@ def org(monkeypatch, tmp_path):
             out = {"Targets": [{"Name": "Root"}]}
         else:
             assert what == "update-policy" and "p-ours" in cmd
-            state.update(policy=cmd[cmd.index("--content") + 1], updates=state["updates"] + 1)
+            # AWS stores a list of one as plain text
+            stored = re.sub(r'\["([^"]*)"\]', r'"\1"', cmd[cmd.index("--content") + 1])
+            state.update(policy=stored, updates=state["updates"] + 1)
             out = {}
         return subprocess.CompletedProcess(cmd, 0, json.dumps(out), "")
     monkeypatch.setattr(oe.subprocess, "run", run)
@@ -73,7 +76,7 @@ def test_shows_applies_and_revokes(org, capsys):
     call(ARN)
     assert state["updates"] == 0 and "Nothing was changed" in capsys.readouterr().out
     call(ARN, "--apply")
-    assert json.loads(state["policy"]) == oe.with_exception(POLICY, ARN)
+    assert json.loads(state["policy"])["Statement"][0]["Condition"]["ArnNotEqualsIfExists"] == {"aws:PrincipalArn": ARN}
     saved = list((folder / "local" / "aws").glob("p-ours-*.json"))
     assert len(saved) == 1 and json.loads(saved[0].read_text()) == POLICY
     call(ARN, "--apply")

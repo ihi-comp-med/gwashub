@@ -47,7 +47,8 @@ def with_exception(policy: dict, arn: str) -> dict:
         block = s["Condition"].setdefault("ArnNotEqualsIfExists", {})
         k = key_in(block, "aws:PrincipalArn") or "aws:PrincipalArn"
         have = as_list(block.get(k, []))
-        block[k] = have if arn in have else have + [arn]
+        if arn not in have:  # AWS stores a list of one as plain text: leave that as it is
+            block[k] = have + [arn]
     return policy
 
 
