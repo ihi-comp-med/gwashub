@@ -1,0 +1,52 @@
+# Publishes the pipeline images of a release (a version tag such as v1.0.0) on GitHub's container registry, once every test
+# has passed on that version (not GWAMA's and METAL's: see devtools/publish_images.sh). Started by hand, it is a trial: it builds the images from scratch and publishes nothing.
+name: Release images
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/tests.yml
+
+  images:
+    name: Release images (${{ matrix.arch }})
+    needs: tests
+    if: ${{ !cancelled() && (needs.tests.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    strategy:
+      matrix:
+        include:
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+          - {arch: amd64, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ONLY_PLATFORM: linux/${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.12"}
+      - run: python -m venv .venv && .venv/bin/pip install -q pyyaml
+      - run: ./devtools/build_images.sh  # not from the cache: the images carry the commit they were built from
+      - name: Check that the images carry this commit
+        run: |
+          for ref in $(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^[^/]+/[^/]+:latest$'); do
+            test "$(docker run --rm --entrypoint printenv "$ref" GWASHUB_COMMIT)" = "$GITHUB_SHA" && echo "$ref ok"
+          done
+      - name: Publish
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          TOKEN: ${{ github.token }}
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ./devtools/publish_images.sh push "$GITHUB_REF_NAME"

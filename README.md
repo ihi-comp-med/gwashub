@@ -120,3 +120,5 @@ It may rewrite `--input` in place, keeping the GWASHub format (`chr pos ea oa be
 
 BSD-3-Clause: see `LICENSE`. The modified copy of gwas2vcf in `pipeline/qc_steps/gwashub/harmonise_liftover/gwas2vcf/`
 keeps its own MIT licence. The programs installed in the images (such as LDSC, GPL-3) keep theirs.
+
+To cite GWASHub, see `CITATION.cff`. What changed between versions is in `CHANGELOG.md`.

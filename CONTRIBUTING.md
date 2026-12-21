@@ -162,6 +162,14 @@ when anything in `pipeline/images/` changed. The
 consortium's maintainers (listed in `.github/CODEOWNERS`) and a GWASHub maintainer review it. After
 it's merged, the next deploy makes the step available.
 
+If the change matters to people who use or run GWASHub, add a line under "Unreleased" in `CHANGELOG.md`.
+
+**Releasing a version** (maintainers): name the version in `CHANGELOG.md` and `CITATION.cff`, then push a tag such as
+`v1.0.0`. `.github/workflows/release-images.yml` runs every test, then builds the pipeline images and publishes them on
+GitHub's container registry, except GWAMA's and METAL's, whose licences don't allow it (`devtools/publish_images.sh`). New packages there start private: make them public once. Anyone can then run
+`./devtools/publish_images.sh pull v1.0.0`, which fetches the published images and builds only those two. To try the build without publishing, start the workflow by
+hand on the Actions page.
+
 ## 6. Contributing a meta-analysis method
 
 Meta-analysis methods live in `pipeline/analyses/meta_analysis/<owner>/<method>/`. GWASHub's own are in

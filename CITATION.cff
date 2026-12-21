@@ -1,0 +1,16 @@
+# How to cite GWASHub (GitHub shows this as "Cite this repository"). When a version is released, add its version,
+# date-released and doi, and the paper as preferred-citation once it is published.
+cff-version: 1.2.0
+message: If you use GWASHub, please cite it as below, with the version or commit you used.
+type: software
+title: "GWASHub: a cloud-based platform for quality control and meta-analysis of genome-wide association studies"
+authors:
+  - name: The GWASHub authors
+repository-code: https://github.com/ihi-comp-med/gwashub
+url: https://gwashub.com
+license: BSD-3-Clause
+keywords:
+  - GWAS
+  - summary statistics
+  - quality control
+  - meta-analysis
