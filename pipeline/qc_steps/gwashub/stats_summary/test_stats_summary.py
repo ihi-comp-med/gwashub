@@ -33,6 +33,25 @@ def test_moderate_inflation_is_a_note_and_extreme_inflation_fails(tmp_path):
     assert log["verdict"] == "fail"
 
 
+def test_low_lambda_limit_can_be_set(tmp_path):
+    df = sumstats(inflation=0.93)
+    log, _ = run_step("stats_summary", df, {}, tmp_path)
+    assert log["verdict"] == "pass" and 0.9 < log["metrics"]["lambda_gc"] < 0.97
+    (tmp_path / "b").mkdir()
+    log, _ = run_step("stats_summary", df, {"step": {"low_lambda": 0.98}}, tmp_path / "b")
+    assert log["verdict"] == "warn" and any("unusually low" in m for m in log["messages"])
+
+
+def test_inconsistent_p_limit_can_be_set(tmp_path):
+    df = sumstats()
+    df.loc[: len(df) // 50 - 1, "p"] = 1e-4  # 2% of variants, nearly all far from the P of their BETA/SE
+    log, _ = run_step("stats_summary", df, {}, tmp_path)
+    assert log["verdict"] == "warn" and any("inconsistent with BETA/SE" in m for m in log["messages"])
+    (tmp_path / "b").mkdir()
+    log, _ = run_step("stats_summary", df, {"step": {"warn_inconsistent_fraction": 0.05}}, tmp_path / "b")
+    assert log["verdict"] == "pass"
+
+
 def test_lambda_1000_maf_lambda_and_suggestive(tmp_path):
     df = sumstats(inflation=1.2, hits=[(100, 5)])
     df["eaf"] = np.where(np.arange(len(df)) % 10 == 0, 0.005, 0.3)  # 10% rare variants

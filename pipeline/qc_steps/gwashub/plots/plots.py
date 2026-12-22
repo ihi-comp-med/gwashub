@@ -2,15 +2,15 @@
 
 Contract
 --------
-The step's description is in step.yaml in this folder (it has no user-facing parameters; gws and max_points below
-can be set under "step" in a pipeline). The contract every QC step follows is in CONTRIBUTING.md, section 2.
+The step's description is in step.yaml in this folder (it has no parameters: gws and max_points are fixed, in DEFAULTS
+below, and the website refuses settings that are not in step.yaml; gws must match gwashub/stats_summary). The contract every QC step follows is in CONTRIBUTING.md, section 2.
 
     python plots.py --input working.tsv --resources DIR --params params.json --log step_log.json
 
 Inputs
   --input       GWASHub format (chr, pos, p used; rsid when present). Read only.
   --resources   Not used.
-  --params      JSON. Only "step" is read: gws (the dashed line, default 5e-8) and max_points (default 6000).
+  --params      JSON. Nothing in it is needed ("step" could override DEFAULTS when the script is run by hand).
   Environment   GWASHUB_ARTIFACT_DIR: where the plots go (the log's folder when unset).
 
 Outputs

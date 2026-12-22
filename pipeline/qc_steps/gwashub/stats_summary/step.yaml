@@ -4,8 +4,8 @@ description: "Genomic inflation (λGC, λ1000), P vs BETA/SE consistency, SE vs 
 narrative: >
   Computes the genomic inflation factor λGC (median χ² / 0.455), and λ1000 (rescaled to 1,000 cases and controls, or 1,000
   people for a quantitative trait) and λ among common variants; checks that P agrees with BETA/SE; counts genome-wide
-  significant and suggestive variants; and finds lead loci by distance. Fails above the set λGC limit; a moderately high
-  λGC gets a note only, because large studies of polygenic traits usually have one.
+  significant and suggestive variants; and finds lead loci by distance. Fails above the set λGC limit and warns below the
+  lower one; a moderately high λGC gets a note only, because large studies of polygenic traits usually have one.
   Checks SE against the sample size and EAF (the SE-N check of EasyQC): for a case/control trait, warns when the SEs are
   far from what log-odds ratios with those cases and controls would have, which catches effects on the linear 0/1
   scale (BOLT-LMM, linear regression) and wrong N; for a quantitative trait it reports the trait SD this implies.
@@ -21,6 +21,10 @@ params:
   - {key: warn_lambda, label: Add a note above λGC, type: number, min: 1, max: 5, default: 1.1,
      help: "Information only: the LD score regression step warns about confounding"}
   - {key: fail_lambda, label: Fail above λGC, type: number, min: 1, max: 5, default: 1.5}
+  - {key: low_lambda, label: Warn below λGC, type: number, min: 0, max: 1, default: 0.9,
+     help: "A λGC well below 1 suggests over-corrected P-values (for example genomic control applied twice) or standard errors that are too large"}
+  - {key: warn_inconsistent_fraction, label: Warn above fraction with P and BETA/SE inconsistent, type: number, min: 0, max: 1, default: 0.01,
+     help: "Share of variants whose P is more than 10-fold off the P that BETA/SE gives"}
   - {key: clump_kb, label: Lead-locus window (kb), type: integer, min: 10, max: 10000, default: 500}
   - {key: se_ratio_low, label: Warn below observed / expected SE, type: number, min: 0, max: 1, default: 0.6,
      help: "Case/control traits: the median of each SE divided by the SE a log-odds ratio would have with these cases, controls and EAF (about 1 when all is well)"}

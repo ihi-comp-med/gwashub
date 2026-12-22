@@ -11,8 +11,8 @@ BETA (about 1 for an inverse-normal transformed trait): reported, not judged.
 Contract
 --------
 The parameters, their labels, limits and help text are in step.yaml in this folder. The contract every QC step
-follows is in CONTRIBUTING.md, section 2. Some thresholds (low_lambda, gws, suggestive, warn_inconsistent_fraction)
-are in DEFAULTS only, not offered in step.yaml.
+follows is in CONTRIBUTING.md, section 2. Two thresholds are fixed, in DEFAULTS only: gws and
+suggestive, the conventional 5e-8 and 1e-5 (gws must match the line drawn by gwashub/plots).
 
     python stats_summary.py --input working.tsv --resources DIR --params params.json --log step_log.json
 

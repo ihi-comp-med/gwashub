@@ -13,6 +13,12 @@ const emit = defineEmits<{ 'update:modelValue': [Record<string, any>] }>()
 const value = (f: ParamField) => props.modelValue?.[f.key] ?? f.default
 function set(f: ParamField, v: any) { emit('update:modelValue', { ...props.modelValue, [f.key]: v }) }
 const changed = (f: ParamField) => props.modelValue?.[f.key] != null && props.modelValue[f.key] !== f.default
+// The values the server accepts, shown with the box ("0 to 1").
+function allowed(f: ParamField) {
+  if (f.min != null && f.max != null) return `${f.min} to ${f.max}`
+  return f.min != null ? `${f.min} or more` : f.max != null ? `${f.max} or less` : ''
+}
+const note = (f: ParamField) => [changed(f) ? `Default ${f.default}` : '', allowed(f) ? `Allowed: ${allowed(f)}` : ''].filter(Boolean).join(' · ')
 const inputs = computed(() => props.schema.filter(f => !['boolean', 'range'].includes(f.type)))
 const ranges = computed(() => props.schema.filter(f => f.type === 'range'))
 const toggles = computed(() => props.schema.filter(f => f.type === 'boolean'))
@@ -43,7 +49,7 @@ function setLimit(f: ParamField, sd: 'min' | 'max', s: string) { drafts[`${f.key
         <InputText v-else-if="f.type === 'number'" :id="id(f)" inputmode="decimal" :model-value="numText(f.key, value(f))" :disabled="disabled" size="small"
                    @update:model-value="v => setNum(f, v ?? '')" @blur="endDraft(f.key)" />
         <InputText v-else :id="id(f)" :model-value="value(f)" :disabled="disabled" size="small" @update:model-value="v => set(f, v)" />
-        <small v-if="changed(f)" class="muted">Default {{ f.default }}</small>
+        <small v-if="note(f)" class="muted">{{ note(f) }}</small>
       </div>
     </div>
     <div v-if="ranges.length" class="ranges">
@@ -52,6 +58,7 @@ function setLimit(f: ParamField, sd: 'min' | 'max', s: string) { drafts[`${f.key
           <ToggleSwitch :model-value="!!rangeOf(f).on" :input-id="id(f)" :disabled="disabled" @update:model-value="v => setRange(f, 'on', v)" />
           <label :for="id(f)">{{ f.label }}</label>
           <i v-if="f.help" v-tooltip.top="f.help" class="pi pi-info-circle info" :aria-label="f.help" />
+          <small v-if="allowed(f)" class="muted">Allowed: {{ allowed(f) }}</small>
         </div>
         <template v-for="sd in (['min', 'max'] as const)" :key="sd">
           <div v-if="!(f.sides ?? ['min', 'max']).includes(sd)" class="limit" aria-hidden="true" />
