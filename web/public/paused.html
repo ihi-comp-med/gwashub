@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>GWASHub is paused</title>
+<title>GWASHub has moved</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -24,10 +24,10 @@
   .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c9a227; }
   h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; letter-spacing: -0.01em; margin: 16px 0 12px; }
   p { color: var(--muted); line-height: 1.6; margin: 0 0 14px; }
-  ul { margin: 0 0 20px; padding: 0; list-style: none; display: grid; gap: 8px; }
-  li { display: flex; gap: 10px; align-items: flex-start; color: var(--text); line-height: 1.5; }
-  li::before { content: ""; flex-shrink: 0; width: 18px; height: 18px; margin-top: 2px; border-radius: 50%;
-               background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
+  p a { color: var(--accent); font-weight: 600; }
+  .go { display: inline-block; margin-top: 8px; padding: 12px 20px; border-radius: 8px; background: var(--accent); color: #fff;
+        font-weight: 600; text-decoration: none; }
+  .go:hover { opacity: .9; }
   .partners { border-top: 1px solid var(--border); margin-top: 28px; padding-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
   .partners span { width: 100%; font-size: 0.72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .partners a { display: block; transition: opacity .15s; }
@@ -43,14 +43,11 @@
 <main>
   <div class="card">
     <img class="logo" src="/brand/gwashub-logo.svg" alt="GWASHub">
-    <span class="status">Paused</span>
-    <h1>GWASHub is temporarily offline</h1>
-    <p>The portal for uploading, checking and meta-analysing GWAS summary statistics is switched off for now. It will be back.</p>
-    <ul>
-      <li>Every uploaded file, QC report and meta-analysis is kept.</li>
-      <li>Accounts are kept: you will sign in as before when it returns.</li>
-      <li>Nothing needs doing on your side.</li>
-    </ul>
+    <span class="status">Moved</span>
+    <h1>GWASHub has moved</h1>
+    <p>The live site is now at <a href="https://gwashub.kpndataregistry.org/">gwashub.kpndataregistry.org</a>.</p>
+    <p>The data uploaded to this site still exists: every file, QC report and meta-analysis is kept.</p>
+    <a class="go" href="https://gwashub.kpndataregistry.org/">Go to the live site</a>
     <div class="partners">
       <span>In collaboration with</span>
       <a class="hermes" href="https://hermesconsortium.org" target="_blank" rel="noopener">
